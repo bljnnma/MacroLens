@@ -57,16 +57,33 @@ public sealed class SyncReleasesHandler(
             query = query.Where(s => s.CurrencyCode == currency);
 
         var sources = await query.ToListAsync(ct);
-        var from = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-options.Value.HistoryDays * 4);
         var results = new List<SyncReleaseResult>();
 
         foreach (var source in sources)
         {
-            var result = await SyncOneAsync(source, source.Indicator!, from, ct);
+            var result = await SyncOneAsync(source, source.Indicator!, HistoryStart(source), ct);
             if (result is not null) results.Add(result);
         }
 
         return new SyncReleasesResponse(results, DateTimeOffset.UtcNow);
+    }
+
+    /// <summary>
+    /// How far back to ask the provider, per source.
+    ///
+    /// Seasonality is the reason this is not one constant: a hit rate over eight
+    /// Marches is barely a statistic, and the providers hold far more — the ECB
+    /// to 1999, Alpha Vantage's monthly series to 2004. Monthly rows cost twelve
+    /// a year, so depth here is nearly free, whereas the same reach on a daily
+    /// series would store thousands of rows nothing reads.
+    /// </summary>
+    private DateOnly HistoryStart(IndicatorSource source)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        return source.Cadence is SyncCadence.Monthly or SyncCadence.Quarterly
+            ? today.AddYears(-30)
+            : today.AddDays(-options.Value.HistoryDays * 4);
     }
 
     private async Task<SyncReleaseResult?> SyncOneAsync(
@@ -81,7 +98,7 @@ public sealed class SyncReleasesHandler(
         foreach (var id in seriesIds)
             fetched.Add(await provider.GetObservationsAsync(id, from, ct));
 
-        var combined = SeriesTransforms.Blend(fetched);
+        var combined = SeriesTransforms.Combine(source.Transform, fetched);
         var derived = SeriesTransforms.Apply(source.Transform, combined);
 
         if (derived.Count == 0)

@@ -10,6 +10,9 @@ import {
   getFactors,
 } from '@/lib/mock';
 import { INDICATOR_BY_FACTOR } from '@/lib/mock/indicators';
+import { getCotBoard, getCotDetail } from '@/lib/mock/cot';
+import { getTrendBoard, getTrendDetail } from '@/lib/mock/trend';
+import { getSeasonalityBoard, getSeasonalityDetail } from '@/lib/mock/seasonality';
 import { t as tx } from '@/lib/localized';
 import type { Locale, Market } from '@/lib/mock/types';
 import type {
@@ -20,6 +23,7 @@ import type {
   MarketSnapshotView,
   MetaView,
   ScoreHistoryView,
+  SetupSort,
   TopSetupView,
 } from './types';
 
@@ -33,8 +37,13 @@ const UNIT_BY_FACTOR: Record<string, string> = {
   NFP: 'K', RETAIL: 'pp', COT: 'K', DXY: 'index', YIELD: '%',
 };
 
-export function mockTopSetups(locale: Locale, limit = 8, market?: Market): TopSetupView[] {
-  return getTopSetups(limit, market).map((s) => ({
+export function mockTopSetups(
+  locale: Locale,
+  limit = 8,
+  market?: Market,
+  sort: SetupSort = 'score'
+): TopSetupView[] {
+  return getTopSetups(limit, market, sort).map((s) => ({
     rank: s.rank,
     symbol: s.symbol,
     name: tx(s.name, locale),
@@ -48,6 +57,30 @@ export function mockTopSetups(locale: Locale, limit = 8, market?: Market): TopSe
     realShare: 0,
     dataAsOf: s.dataAsOf,
   }));
+}
+
+export function mockCot() {
+  return getCotBoard();
+}
+
+export function mockCotDetail(code: string) {
+  return getCotDetail(code);
+}
+
+export function mockSeasonality() {
+  return getSeasonalityBoard();
+}
+
+export function mockSeasonalityDetail(symbol: string) {
+  return getSeasonalityDetail(symbol);
+}
+
+export function mockTrend() {
+  return getTrendBoard();
+}
+
+export function mockTrendDetail(symbol: string) {
+  return getTrendDetail(symbol);
 }
 
 export function mockHeatmap(locale: Locale, limit?: number, market?: Market): HeatmapView {

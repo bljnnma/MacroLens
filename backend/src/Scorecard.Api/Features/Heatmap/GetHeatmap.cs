@@ -103,8 +103,13 @@ public sealed class GetHeatmapEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder app) =>
         app.MapGet("/api/v1/heatmap", async (
-                GetHeatmapHandler handler, Market? market, int? limit, CancellationToken ct) =>
-            Results.Ok(await handler.HandleAsync(market, limit, ct)))
+                GetHeatmapHandler handler, string? market, int? limit, CancellationToken ct) =>
+        {
+            if (!QueryEnum.TryParse<Market>(market, out var m))
+                return QueryEnum.Rejected<Market>("market", market);
+
+            return Results.Ok(await handler.HandleAsync(m, limit, ct));
+        })
             .WithName("GetHeatmap")
             .WithTags("Dashboard")
             .Produces<HeatmapResponse>();

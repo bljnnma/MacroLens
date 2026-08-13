@@ -83,6 +83,47 @@ export function formatDateInZone(
   }).format(new Date(iso));
 }
 
+const EN_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+export type DatePrecision = 'day' | 'month' | 'full';
+
+/**
+ * Compact date labels for charts and dense tables, built WITHOUT locale data.
+ *
+ * Two bugs live in the obvious `Intl.DateTimeFormat(..., { month: 'short' })`
+ * here, and both were real:
+ *
+ * 1. A textual month under `mn-MN` depends on which ICU build is running.
+ *    Node returns "2026 оны 8-р сарын 4"; a Chrome without the Mongolian
+ *    locale falls back to "Aug 4, 2026". In a client component that is a
+ *    hydration mismatch on every row, and in the browser it is simply the
+ *    wrong language.
+ * 2. `new Date("2026-08-04")` is UTC midnight, and Intl then renders it in the
+ *    viewer's zone — west of Greenwich the label reads 3 August. These are
+ *    date-only values with no instant attached, so the string is split
+ *    directly instead.
+ *
+ * Mongolian stays numeric because its month names are inflected ("8-р сарын"),
+ * and it matches the convention `formatDateInZone` already sets.
+ */
+export function formatAxisDate(iso: string, locale: Locale, precision: DatePrecision): string {
+  const [year, month, day] = iso.slice(0, 10).split('-');
+
+  if (locale === 'mn') {
+    if (precision === 'day') return `${month}.${day}`;
+    if (precision === 'month') return `${year}.${month}`;
+    return `${year}.${month}.${day}`;
+  }
+
+  const name = EN_MONTHS[Number(month) - 1] ?? month;
+  if (precision === 'day') return `${Number(day)} ${name}`;
+  if (precision === 'month') return `${name} ${year.slice(2)}`;
+  return `${Number(day)} ${name} ${year}`;
+}
+
 export function formatWeekday(iso: string, locale: Locale, timeZone = UB_TIMEZONE): string {
   return new Intl.DateTimeFormat(locale === 'mn' ? 'mn-MN' : 'en-GB', {
     weekday: 'long',

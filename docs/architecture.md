@@ -497,6 +497,44 @@ rather than retrying the same source on every restart. Backoff is capped at the
 normal interval so a recovered source returns to its ordinary rhythm instead of
 serving out a long exponential.
 
+### A timeout is not a shutdown
+
+The failure filter was `catch (Exception ex) when (ex is not
+OperationCanceledException)` — reasonable-looking and wrong, because
+`HttpClient` reports its OWN request timeout as a `TaskCanceledException`, which
+derives from `OperationCanceledException`. A slow provider therefore escaped the
+catch entirely and took the whole tick with it: no failure counted, no error
+stored, no backoff applied, and every source ordered after it left unpolled.
+
+The damage is that the schedule row still reads healthy — `consecutive_failures
+= 0`, `last_error` null — while `last_success_at` quietly ages. Gold's daily
+trend sat three days stale behind a green-looking row, and `/admin/sync/status`
+had nothing to report.
+
+`SyncRunner.IsShutdown(ex, ct)` separates them by the token: on shutdown it is
+cancelled, on a request timeout it is not. Pinned by
+`SyncFailureClassificationTests`.
+
+### Publication instants the cadence has to clear
+
+The ECB computes its reference rates at 14:15 CET and publishes around 16:00,
+i.e. **~14:00 UTC in summer**. A tick at 13:31 UTC returns yesterday's rate,
+succeeds, and pushes `NextDueAt` six hours out — so today's close does not land
+until the evening even though nothing failed. The six-hour daily interval always
+catches it the same day; the lesson is only that "synced successfully" and "has
+today's print" are different statements, and the freshness dot must be read
+against the source's publication clock rather than the wall clock.
+
+The sidebar's dot follows from that: thresholds are 36 hours to amber and 96 to
+red, not the original 60 minutes and 24 hours. Releases are stamped at period
+end (midnight), so under the old thresholds the dot could only be green inside
+the first hour of the UTC day and was amber the rest of the time regardless of
+health. 96 hours because on a Monday morning Friday's close IS the newest close
+that exists, and calling correct data stale trains the reader to ignore the
+indicator. The version beside it now comes from `GET /meta`; it was a hardcoded
+`1.0.0` left over from the mock era while the engine had shipped 2.2.0 — the one
+number on screen whose entire job is to say which rules produced these figures.
+
 **At most one recalculation per tick.** Scoring reads the whole universe in a
 fixed number of queries, so running it once after five sources landed costs the
 same as running it after one — and running it five times would write five
@@ -787,18 +825,237 @@ stays reproducible. No migration, no manual SQL.
 
 ---
 
+## 6.8 COT positioning (C4) — profile v3
+
+The first non-macro factor. CFTC legacy futures-only report via the public
+Socrata API (`publicreporting.cftc.gov`, dataset `6dca-aqww`), free, no key.
+Value: net non-commercial positioning (longs − shorts) in thousands of
+contracts, weekly, all eight currencies — USD through the ICE dollar index
+contract, where net-long specs are long the dollar itself.
+
+Contract names are matched EXACTLY. The probe that preceded the code caught
+why: the CFTC renames contracts and leaves the old name serving frozen data —
+`U.S. DOLLAR INDEX - ICE FUTURES U.S.` stopped at 2022-02-01 while the same
+contract lives on as `USD INDEX - ICE FUTURES U.S.`. A prefix match would have
+scored USD on four-year-old positioning without a single error being raised.
+
+Scoring reuses what existed: `PositioningContributor` (built in v1, idle since
+v2 retired the factor for having no source) normalizes each currency against
+its own history — contract counts are not comparable across markets and do not
+need to be. Profile v3 gives COT weight 10 in Forex and DollarIndex, junior to
+every macro factor deliberately: positioning is an echo of the story rates and
+inflation tell, and it whipsaws weekly. Metals gets no COT row (the currency
+differential reduces to the USD leg there, which DXY already carries) and
+Indices would need the equity contract's own positioning, which the engine does
+not model.
+
+**Asset-level contracts (profile v4).** For gold and the Nasdaq the instrument
+the specs bet on is the asset itself, so XAUUSD reads the COMEX gold contract
+and NASDAQ the CME mini, stored under the ASSET's symbol as the currency key
+(the `currency_code` columns widened to 12 chars for it — they stopped being
+currency columns). `PositioningContributor` reads the symbol first and only
+falls back to the currency differential; routing gold through the USD leg
+would have double-counted DXY under a gold label. The probe caught a second
+rename corpse here: "E-MINI NASDAQ 100 STOCK INDEX" froze in 1999; the live
+contract is "NASDAQ MINI".
+
+The factor has its own drill-down screen, `/cot` (`GET /api/v1/cot`, public):
+one card per code — currencies and instruments mixed, as the report itself
+mixes them — with net positioning, week-over-week change, a 52-week sparkline
+around the zero line, and the 5-year percentile. Cards are ranked by
+percentile, deliberately not by net: contract counts sit on per-market scales
+(EUR open interest dwarfs NZD's), so a shared axis would rank market size and
+call it positioning. The badge is LevelTrendNormalizer's own output over the
+loader's exact window — not a lookalike. The first version banded a raw
+3-year percentile instead, and gold showed −1 on the board while the heatmap
+scored +1 from the same rows; `CotMathTests` now pins both the function and
+the window. Percentiles at or beyond 90/10 are flagged as crowded.
+
+Each card links to `/cot/{code}` (`GET /api/v1/cot/{code}`): the full five-year
+history as a chart around the zero line with 1Y/3Y/5Y range switching done
+client-side — all ranges slice the one payload, so a narrower view can never
+recompute against different data — plus week-over-week change, the window's
+high and low with their dates, and the same percentile and badge as the card
+that opened it, computed by the same code path.
+
+**Both legs, not just the net (`cot_reports`).** A net of −12.4K is the same
+number whether nobody is positioned or both sides are heavily committed against
+each other, and that difference is most of what a COT chart is read for. The
+raw non-commercial longs and shorts are therefore stored in CONTRACTS in their
+own table, keyed `(code, report_date)` unique — no revision component, because
+the CFTC restates a week by republishing it under the same as-of Tuesday, so a
+restatement must overwrite rather than accumulate.
+
+Deliberately NOT two nullable columns on `indicator_releases`: that table is
+generic over every provider and carries exactly one number per period, and
+provider-specific columns there would be null for ninety-odd percent of its
+rows while tempting the scoring loader into reading them. The engine's input
+stays one column wide, and `cot_reports` is a display enrichment nothing scores.
+
+`SyncCotReportsHandler` runs from inside `SyncRunner.PollIndicatorAsync`, so the
+legs refresh on the same weekly tick as the net with no second schedule. It
+filters by provider and factor rather than by indicator code, which keeps the
+runner ignorant of which indicator happens to be a COT one; markets come from
+the same seeded `IndicatorSource` rows the release path uses, so a renamed
+contract stays a one-line seed change and the two tables cannot end up
+describing different contracts. An empty fetch leaves stored rows alone — the
+same rule the release sync follows, for the same reason.
+
+The detail page renders the pair the way every COT tool does: stacked long/short
+bars on a contracts axis with the long share as a stepped line on a 0–100 axis
+and a dashed 50% reference. The dual axis is the one place the chart can
+mislead, and the caption says so outright — the 50% line does not cut the bars
+in half; bar height is how much is committed at all, the line is which way.
+Under it, a weekly table (`CotWeekMath`, pure): both legs, week-on-week deltas,
+both shares, net in contracts, and the share move in PERCENTAGE POINTS, defined
+as the difference of the two shares AS DISPLAYED so a reader subtracting one row
+from the next gets the printed number. `CotWeekMathTests` pins every column
+against four published April-2025 NASDAQ reports. Shares are null, never 50,
+when nothing is open: a fabricated midpoint would sit on the neutral line as if
+it were a reading. One range control drives both charts and the table, because
+three independent ones would let a reader compare a five-year chart against a
+one-year table and conclude the data disagrees.
+
+A caveat the ingest exposed: GBP, NZD, USD and NASDAQ have leg history only from
+2022-02-08, when the CFTC's rename event created their current market names.
+Their "five-year" window is really 4.5 years. This is not new — the net series
+reads the same names — but it is now visible in the row count.
+
+The rollout also surfaced a pre-existing staleness bug worth recording: DXY's
+`MaxAgeDays` was 10, but the Fed's H.10 ships weekly with data through the
+prior Friday, so the newest observation is routinely 10.3+ days old on Sunday
+nights — the factor silently voided for all of forex and metals (coverage
+1.00 → 0.885) with nothing pointing at it. A weekly release needs two full
+publication cycles of tolerance; it is now 14.
+
+## 6.9 Price trend (profile v5)
+
+The first Technical-category factor: EdgeFinder's published construction — a
+3-day SMA against a 14-day SMA carries ±2, and a disagreeing 14-day slope
+pulls one step back toward zero (`PriceTrendNormalizer`, pure, fixture-tested).
+±2 therefore means aligned momentum, ±1 conflicted. This is a description of
+the recent path, not a forecast; the no-prediction rule bars claims about where
+price goes next, not statements about where it has been.
+
+Closes are stored as daily TREND releases keyed by ASSET symbol (the
+asset-level pattern COT established). Sources, both probe-verified 2026-08-10:
+
+- **ECB daily reference rates** (`EcbClient`, EXR dataflow, no key) for the
+  seven pairs. Euro-quoted, so non-euro pairs are built by the new `Ratio`
+  transform: USDJPY = (JPY/EUR)/(USD/EUR). FRED was rejected for this job by
+  the probe — every DEX* pair rides the H.10's weekly cycle, up to ten days
+  stale, fatal for a 3-day average.
+- **FRED `NASDAQ100`** for the index, genuinely daily.
+
+Gold (profile v6) reads **GLD, a labelled proxy**, through Alpha Vantage's
+`TIME_SERIES_DAILY`. No free provider carries spot gold history: FRED's LBMA
+series were withdrawn, the ECB's EXR has no XAU among its 43 daily currencies,
+Alpha Vantage itself rejects XAU in both FX directions and stops its commodity
+coverage at copper, Stooq now sits behind a proof-of-work wall, and
+gold-api.com (used for a single day) serves live spot with no open history.
+
+The proxy was measured, not assumed — 100 shared sessions against COMEX
+futures: **14-day SMA levels correlate at 0.9999**, the GLD/futures ratio holds
+a 0.535% coefficient of variation, and the merely-0.88 daily-return correlation
+is a snapshot-time artefact (lag-1 correlation −0.09), so it averages out inside
+any multi-day window. GLD prints roughly a tenth of spot, which is why
+`/api/v1/trend` returns a `source` string for every asset and both surfaces show
+it — the Fed-broad dollar index taught that an unexplained number reads as
+broken data.
+
+Two operational notes. `outputsize=full` became a premium feature, so each fetch
+returns 100 sessions; the store keeps everything, so the detail chart's year
+fills in as daily syncing runs. And the migration `PurgeGoldApiTrendCloses` was
+required rather than optional: one surviving 4,300-scale spot row inside a
+400-scale GLD series would have moved the 3-day average tenfold, and the normal
+supersede path only clears Manual rows.
+
+Only DXY still has no TREND row: the Fed broad index is the weekly H.10 problem.
+Weight 12 in Forex and Indices — the largest non-macro weight, still junior to
+every macro pillar: macro says where price should go, trend reports where it
+is going, and when they disagree the score leans macro because that
+disagreement is the setup this product exists to surface.
+
+The factor has its own drill-down, mirroring COT's: `/trend` (`GET
+/api/v1/trend`) is a card grid ranked by trend strength, and each card opens
+`/trend/{symbol}` — price with BOTH moving averages drawn, 1M/3M/1Y ranges
+sliced client-side from one payload. The SMA series are computed server-side
+(`TrendMath`, pinned to the normalizer's windows by test): the crossover the
+chart shows must be the crossover the score came from, and two implementations
+of a rolling mean is one more than can stay equal.
+
+## 6.10 Seasonality — displayed, never scored
+
+`/seasonality` (`GET /api/v1/seasonality`, `/{symbol}`) shows each calendar
+month's average return per asset. It is the first feature deliberately built
+**outside** the scoring engine.
+
+**Why it is not a factor.** "Past Mays were weak" is a historical fact; "the
+next May will be weak" is a forecast, and weighting a calendar position into a
+score asserts the second. Trend survives the same test because it describes
+where price is now; seasonality cannot. `FactorCodes.Season` exists so the
+monthly closes ride the normal ingestion, scheduling and provenance machinery,
+and two tests keep it out of scoring: no profile may weight it, and no
+contributor may implement it.
+
+**The measurement backs the principle.** Across ten assets and twelve months —
+120 asset-months, 247 to 360 monthly returns each — only **6** hold their
+direction in 70% of years. Gold and five of the seven pairs have none at all.
+
+**What the industry chart hides.** The standard presentation plots a ten-year
+average alone. Gold's March is +2.37% on that window and +0.55% over 21 years
+with an 8/21 hit rate — the pattern is an artefact of where the count started.
+So the bar is the FULL history, the ten-year figure is a marker on top of it,
+and the gap between them is the reliability signal. Bars are coloured only when
+the direction actually held; the hit rate carries its denominator ("8/21", not
+"38%") so the reader can see how many chances the pattern had; and the standard
+deviation sits beside the mean, because monthly returns scatter 3–6% around
+seasonal averages of 0–3%.
+
+**Data.** Month-end closes back thirty years where the providers have them:
+ECB monthly reference rates to 1999 (331 months, `Ratio` for crosses), Alpha
+Vantage's monthly series to 2004 for GLD (its free tier returns everything,
+unlike the daily one), FRED with `LevelMonthly` for the Nasdaq and DXY. DXY
+appears here despite having no daily TREND row — the weekly H.10 publication
+is fatal to a 3-day average and irrelevant to a month-end one.
+
+This also widened `SyncReleases`: monthly and quarterly sources now reach back
+thirty years rather than eight, since twelve rows a year is nearly free and a
+hit rate over eight occurrences is barely a statistic.
+
+## 6.11 Chart date labels do not go through Intl
+
+Building the COT table surfaced a bug that had been live in every client-side
+chart: `Intl.DateTimeFormat('mn-MN', { month: 'short' })` returns
+`2026 оны 8-р сарын 4` under Node's full ICU and `Aug 4, 2026` in a Chrome
+without the Mongolian locale. In a `'use client'` component that is a hydration
+mismatch on every label, and in the browser it is simply the wrong language.
+
+The same call carried a second defect: `new Date("2026-08-04")` is UTC midnight,
+and Intl renders it in the viewer's zone, so west of Greenwich a date-only value
+labelled itself 3 August.
+
+`formatAxisDate(iso, locale, 'day' | 'month' | 'full')` in `lib/format.ts` splits
+the ISO string directly and assembles the label from numeric parts — no locale
+data, no `Date` construction, identical on both sides of hydration. Mongolian
+stays numeric (`2026.08.04`), matching the convention `formatDateInZone` already
+set, because Mongolian month names are inflected and hand-rolling them would
+duplicate locale data we cannot verify. Textual months exist only for English,
+where the data is always present. Both the COT and trend detail charts use it.
+
 ## 7. API contracts
 
 Base: `/api/v1`. All responses already localized. All timestamps UTC ISO-8601.
 
 | Method | Route | Purpose |
 |---|---|---|
-| GET | `/top-setups?market=&bias=&minScore=&limit=` | Dashboard ranked list (from `mv_latest_asset_scores`) |
+| GET | `/top-setups?market=&sort=&limit=` | Dashboard ranked list (from `mv_latest_asset_scores`) |
 | GET | `/heatmap?market=` | Matrix (from `mv_heatmap_latest`) |
 | GET | `/assets/{symbol}` | Detail: overall score, bias, factor rows |
 | GET | `/assets/{symbol}/history?from=&to=` | Score history |
 | GET | `/factors` | Factor catalogue + localized descriptions (education layer) |
 | GET | `/indicators` | Indicator catalogue |
+| POST | `/auth/*` | Identity: register, login, refresh, password reset |
 | POST | `/admin/releases` | Ingest indicator release (idempotent on natural key) |
 | POST | `/admin/series/{code}/observations` | Ingest series observations |
 | POST | `/admin/scores/calculate` | Trigger a scoring run |
@@ -806,6 +1063,7 @@ Base: `/api/v1`. All responses already localized. All timestamps UTC ISO-8601.
 | POST | `/admin/releases/sync?indicatorCode=&currency=` | Ingest releases from the mapped provider |
 | GET | `/admin/sync/status` | Per-source schedule, cadence, last change, overdue flag |
 | POST | `/admin/sync/run?force=` | Run one scheduler tick manually (same path as the worker) |
+| POST | `/admin/cot/sync?indicatorCode=&code=` | Refresh the raw COT legs (also runs inside every indicator tick) |
 
 Representative shapes:
 
@@ -821,6 +1079,33 @@ HeatmapRow        { symbol, name, market, cells: { factorCode, normalizedScore }
 ```
 
 `GET /meta/profiles/{market}/active` exists because "transparent scoring" is the product promise. Users should be able to see the exact weights that produced their number.
+
+### Authorization
+
+Everything under `/api/v1/admin` requires the `admin` policy. The requirement is
+attached by a route convention in `MapFeatureEndpoints`, not by a
+`RequireAuthorization` call per endpoint — the per-endpoint version fails by
+looking identical to the protected version, and `AdminAuthorizationTests` reads
+the built endpoint table to prove no admin route slipped through.
+
+Every macro route stays anonymous, which the same test asserts in the other
+direction. Per-trader data and the reasoning behind all of this live in
+[journal-module.md](journal-module.md) §3.
+
+### Ranking: score vs conviction
+
+`/top-setups?sort=` takes `score` (default) or `conviction`.
+
+`score` is the league table — highest first — and is what Markets shows.
+
+`conviction` orders by `|score − 50|`. The distinction matters as soon as a `limit` is applied, because **a low score is not a weak setup, it is a strong bearish one**. Score-ordered truncation stacks the entire short side at the bottom and then cuts it off. On the 2026-08-08 board, `limit=8` over 10 assets kept USDJPY at 49.0 — one point off neutral, the least informative reading in the universe — and dropped NASDAQ at 36.8, which was the second-furthest from neutral. Ties break bullish-first then by symbol, so the same board always ranks the same way.
+
+The dashboard requests `sort=conviction` and the full ranking, then trims for display **after** its market tabs have filtered. Trimming first was a real defect: the only metal fell outside the cut, so the Metals tab rendered an empty state while the asset was scored, sufficient and 100% covered.
+
+Two consequences worth stating:
+
+- The neutral divider line is only drawn under `sort=score`. Under conviction the rows cross 50 repeatedly, so a single line would land somewhere arbitrary.
+- Enum query parameters are parsed case-insensitively (`Shared/QueryEnum`). Minimal APIs bind enums with the case-sensitive `Enum.TryParse` while responses serialize them camelCase, so before this the API rejected the values it emitted: `?market=forex` was a 400 and only `?market=Forex` worked. Unknown values still 400, now with the allowed list in the body.
 
 ---
 

@@ -23,6 +23,7 @@ internal static class Fixture
         new EmploymentContributor(),
         new RetailSalesContributor(),
         new PositioningContributor(),
+        new TrendContributor(),
         new DollarStrengthContributor(),
         new YieldContributor()
     ];

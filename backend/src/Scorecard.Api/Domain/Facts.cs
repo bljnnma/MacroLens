@@ -32,6 +32,48 @@ public class IndicatorRelease
     public DateTimeOffset ImportedAt { get; set; }
 }
 
+/// <summary>
+/// One weekly Commitments of Traders line, kept in RAW CONTRACTS.
+///
+/// The scoring engine only ever needs the net, and gets it from
+/// <see cref="IndicatorRelease"/> in thousands. This table exists for the
+/// reader, not the engine: a net of −12.4K says nothing about whether the
+/// crowd is thinly positioned on both sides or heavily long against an even
+/// heavier short, and that difference is most of what a COT chart is for.
+///
+/// Deliberately NOT folded into IndicatorRelease. That table is generic over
+/// every provider and carries one number per period; two COT-only columns on it
+/// would be null for ninety-odd percent of its rows and would tempt the scoring
+/// loader into reading them. The engine's input stays exactly one column wide.
+/// </summary>
+public class CotReport
+{
+    public Guid Id { get; set; }
+
+    /// <summary>
+    /// Currency or instrument code — the same key
+    /// <see cref="IndicatorRelease.CurrencyCode"/> uses, so a row here joins to
+    /// the net series without a mapping table.
+    /// </summary>
+    public string Code { get; set; } = string.Empty;
+
+    /// <summary>The report's as-of Tuesday, matching the release's period stamp.</summary>
+    public DateOnly ReportDate { get; set; }
+
+    /// <summary>Non-commercial (speculative) open longs, in contracts.</summary>
+    public int NoncommercialLong { get; set; }
+
+    /// <summary>Non-commercial open shorts, in contracts.</summary>
+    public int NoncommercialShort { get; set; }
+
+    public DataSource Source { get; set; } = DataSource.Cftc;
+
+    /// <summary>The exact CFTC market name the row came from — the audit trail.</summary>
+    public string? SourceRef { get; set; }
+
+    public DateTimeOffset ImportedAt { get; set; }
+}
+
 public class SeriesObservation
 {
     public Guid Id { get; set; }

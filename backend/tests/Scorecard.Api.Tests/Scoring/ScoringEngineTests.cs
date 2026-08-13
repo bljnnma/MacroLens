@@ -9,33 +9,40 @@ namespace Scorecard.Api.Tests.Scoring;
 public class ScoringEngineTests
 {
     /// <summary>
-    /// Engine v2.2.0 / profile v2 values. The same fixture scored 91.0 under
-    /// v1.0.0 (surprise-vs-consensus) and 88.4 under v2.0.0 (own-history
-    /// percentile); each move is a change of definition, not a regression.
-    /// Gold is unchanged by the half-step move — it has no pair differential.
+    /// Engine v2.2.0 / profile v6 values. The same fixture scored 91.0 under
+    /// v1.0.0 (surprise-vs-consensus), 88.4 under v2.0.0 (own-history
+    /// percentile), 86.5 under profiles v2–v3 and 85.5 under v4; v6 hands 10
+    /// weight to gold's own price trend, which the fixture stages as a
+    /// counter-move (3d below 14d) against the bullish macro backdrop. Each
+    /// move is a change of definition, not a regression.
     /// </summary>
     [Fact]
     public void Gold_reproduces_the_golden_fixture()
     {
         var result = Fixture.Score("XAUUSD");
 
-        Assert.Equal(86.5m, result.Score);
+        Assert.Equal(76.8m, result.Score);
         Assert.Equal(Bias.Bullish, result.Bias);
         Assert.Equal(1m, result.Coverage);
         Assert.True(result.IsSufficient);
     }
 
     [Theory]
-    [InlineData("XAUUSD", 86.5)]
-    [InlineData("NASDAQ", 77.7)]
-    [InlineData("EURUSD", 76.3)]
-    [InlineData("GBPUSD", 75.0)]
-    [InlineData("AUDUSD", 67.1)]
-    [InlineData("NZDUSD", 63.9)]
-    [InlineData("USDCHF", 46.8)]
-    [InlineData("USDCAD", 42.5)]
-    [InlineData("DXY", 28.7)]
-    [InlineData("USDJPY", 23.9)]
+    // Transcribed from PrintGoldens under profile v6 (TREND on Forex and
+    // Indices at 12, and on Metals at 10 through the accumulating gold feed).
+    // Only DXY carries no TREND row now — the Fed broad index publishes weekly
+    // and a structurally week-old "3-day" average would be a lie. Its unchanged
+    // golden pins that.
+    [InlineData("XAUUSD", 76.8)]
+    [InlineData("NASDAQ", 66.2)]
+    [InlineData("EURUSD", 78.4)]
+    [InlineData("GBPUSD", 77.6)]
+    [InlineData("AUDUSD", 71.0)]
+    [InlineData("NZDUSD", 55.6)]
+    [InlineData("USDCHF", 42.4)]
+    [InlineData("USDCAD", 42.0)]
+    [InlineData("DXY", 28.2)]
+    [InlineData("USDJPY", 21.5)]
     public void Scores_match_the_published_fixture(string symbol, double expected)
     {
         Assert.Equal((decimal)expected, Fixture.Score(symbol).Score);
@@ -174,7 +181,9 @@ public class ScoringEngineTests
     {
         var result = Fixture.Score("NZDUSD");
 
-        Assert.Equal(0.76m, result.Coverage);
+        // 0.80 under profile v5: NZD's missing labour side voids LABOUR's 17
+        // weight; TREND and COT are fully covered, so everything else counts.
+        Assert.Equal(0.80m, result.Coverage);
         Assert.True(result.IsSufficient);
         Assert.True(result.Coverage < 1m);
     }
@@ -215,20 +224,85 @@ public class ScoringEngineTests
     }
 
     /// <summary>
-    /// Profile v2 retired four factors. A retired factor must not appear on a
-    /// score at all — a zero-weight row would still occupy a heatmap column and
-    /// imply the model considered it.
+    /// A retired factor must not appear on a score at all — a zero-weight row
+    /// would still occupy a heatmap column and imply the model considered it.
+    /// COT left this list in v3 when the CFTC integration gave it a real source.
     /// </summary>
     [Theory]
     [InlineData(FactorCodes.Gdp)]
     [InlineData(FactorCodes.Pmi)]
     [InlineData(FactorCodes.Retail)]
-    [InlineData(FactorCodes.Cot)]
     [InlineData(FactorCodes.Nfp)]
+    // SEASON is not retired — it was never scored, and must never be. A
+    // calendar regularity weighted into a number is a forecast, which the
+    // founding rule bars; this case is the guard that keeps a future profile
+    // edit from crossing that line by accident.
+    [InlineData(FactorCodes.Season)]
     public void Retired_factors_are_absent_from_every_score(string factorCode)
     {
         foreach (var (symbol, result) in Fixture.ScoreAll())
             Assert.DoesNotContain(result.Factors, f => f.FactorCode == factorCode);
+    }
+
+    /// <summary>v4: every market's profile carries COT, so every score must show it.</summary>
+    [Fact]
+    public void Cot_is_scored_on_every_asset()
+    {
+        foreach (var (symbol, result) in Fixture.ScoreAll())
+            Assert.Contains(result.Factors, f => f.FactorCode == FactorCodes.Cot);
+    }
+
+    /// <summary>
+    /// Gold's COT must be the COMEX gold contract read directly — ONE reading,
+    /// keyed by the asset's own symbol — never the currency differential, whose
+    /// only leg here would restate dollar strength under a gold label.
+    /// </summary>
+    [Fact]
+    public void Gold_cot_is_the_gold_contract_not_a_currency_leg()
+    {
+        var result = Fixture.Score("XAUUSD");
+        var cot = result.Factors.Single(f => f.FactorCode == FactorCodes.Cot);
+
+        var reading = Assert.Single(cot.Readings);
+        Assert.Equal("XAUUSD", reading.Currency);
+        Assert.Equal(1, reading.Direction);
+        // Fixture: 186.3K net long and rising — must land positive.
+        Assert.True(cot.Normalized > 0m);
+    }
+
+    /// <summary>
+    /// The Nasdaq mini with specs net short and falling must land negative even
+    /// though the Index profile inverts most factors — COT's polarity is +1,
+    /// and an accidental inversion here would flip crowd positioning into its
+    /// opposite while looking perfectly plausible.
+    /// </summary>
+    [Fact]
+    public void Nasdaq_cot_follows_the_contract_without_inversion()
+    {
+        var result = Fixture.Score("NASDAQ");
+        var cot = result.Factors.Single(f => f.FactorCode == FactorCodes.Cot);
+
+        var reading = Assert.Single(cot.Readings);
+        Assert.Equal("NASDAQ", reading.Currency);
+        Assert.True(cot.Normalized < 0m);
+    }
+
+    /// <summary>
+    /// EURUSD's COT differential from the fixture: EUR specs net long (48.2k,
+    /// rising), USD-index specs net short (-12.4k, falling). Both sides push the
+    /// same way, so the pair cell must be strongly positive — and both readings
+    /// must be on the row so the arithmetic can be checked.
+    /// </summary>
+    [Fact]
+    public void Cot_differential_records_both_sides()
+    {
+        var result = Fixture.Score("EURUSD");
+        var cot = result.Factors.Single(f => f.FactorCode == FactorCodes.Cot);
+
+        Assert.Equal(2, cot.Readings.Count);
+        Assert.Contains(cot.Readings, r => r.Currency == "EUR" && r.Direction == 1);
+        Assert.Contains(cot.Readings, r => r.Currency == "USD" && r.Direction == -1);
+        Assert.True(cot.Normalized > 0m);
     }
 
     /// <summary>
@@ -427,7 +501,7 @@ public class ScoringEngineTests
         var scored = Fixture.Score("XAUUSD");
         Assert.NotNull(scored.Factors.Single(f => f.FactorCode == FactorCodes.Cpi).Normalized);
         Assert.Equal(1m, scored.Coverage);
-        Assert.Equal(gold.Symbol, "XAUUSD");
+        Assert.Equal("XAUUSD", gold.Symbol);
     }
 
     [Fact]

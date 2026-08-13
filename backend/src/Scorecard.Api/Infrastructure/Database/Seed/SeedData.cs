@@ -132,7 +132,24 @@ public static partial class SeedData
         F(FactorCodes.Cot, 9, FactorCategory.Positioning, FactorScope.CurrencyScoped,
             L("Позиц байрлал (COT)", "Positioning (COT)"), L("COT", "COT"),
             L("CFTC-ийн спекулятив цэвэр позиц. Эдийн засгийн мэдээлэл биш.",
-              "Net speculative positioning from the CFTC report. Not an economic release."))
+              "Net speculative positioning from the CFTC report. Not an economic release.")),
+        // UsdScoped is a white lie with a purpose: the scope's only two consumers
+        // are the differential (which this factor never enters — the contributor
+        // reads the asset symbol directly) and the market snapshot's currency
+        // averages (which an asset-level price trend must stay out of, exactly
+        // as UsdScoped factors do). A third scope value would model the truth
+        // more precisely and change no behaviour.
+        // Never weighted by any profile — see FactorCodes.Season. It exists so
+        // the monthly closes behind /seasonality ride the same ingestion,
+        // scheduling and provenance machinery as everything else.
+        F(FactorCodes.Season, 11, FactorCategory.Technical, FactorScope.UsdScoped,
+            L("Улирлын хандлага", "Seasonality"), L("SEASON", "SEASON"),
+            L("Сарын хаалтын урт түүх. Оноололд ОРДОГГҮЙ: өнгөрсөн 5 сарууд сул байсан гэдэг баримт, харин ирэх 5 сар сул байна гэдэг таамаг — сүүлийнхийг энэ платформ хийхгүй.",
+              "Long history of month-end closes. NOT scored: that past Mays were weak is a fact, while a claim that the next May will be weak is a forecast — which this platform does not make.")),
+        F(FactorCodes.Trend, 10, FactorCategory.Technical, FactorScope.UsdScoped,
+            L("Үнийн чиг хандлага", "Price trend"), L("TREND", "TREND"),
+            L("3 ба 14 хоногийн хөдөлгөөнт дундажийн байрлал. Урьдчилсан таамаг биш — үнэ хоёр долоо хоногийн дундажаасаа аль талд байгааг л тэмдэглэнэ.",
+              "Where the 3-day average sits against the 14-day. Not a forecast — a statement of which side of its two-week average price has been."))
     ];
 
     private static Factor F(string code, int order, FactorCategory cat, FactorScope scope,
@@ -206,9 +223,27 @@ public static partial class SeedData
         I("RETAIL_MOM", FactorCodes.Retail, FactorCategory.Growth, 1, IndicatorUnit.PercentagePoints, 0.20m, 0.50m, 60, Impact.Medium,
             L("Жижиглэн худалдаа (сараар)", "Retail Sales (MoM)"),
             L("Борлуулалтын сарын өөрчлөлт.", "Month-on-month change in retail sales.")),
-        I("COT_NET", FactorCodes.Cot, FactorCategory.Positioning, 1, IndicatorUnit.Thousands, 2.0m, 15.0m, 30, Impact.Low,
+        // MaxAgeDays 30, not tighter: the report is weekly with a 3-day
+        // publication lag, and US federal holidays slip it further. 30 tolerates
+        // one missed report; the scheduler's overdue flag catches a dead feed.
+        I("COT_NET", FactorCodes.Cot, FactorCategory.Positioning, 1, IndicatorUnit.Thousands, 2.0m, 15.0m, 30, Impact.Medium,
             L("COT цэвэр позиц", "COT Net Positioning"),
-            L("Долоо хоног тутмын спекулятив цэвэр позиц.", "Weekly net speculative positioning.")),
+            L("CFTC-ийн долоо хоног тутмын тайлан: спекулятив (non-commercial) урт ба богино позицын зөрүү, мянган гэрээгээр. USD нь ICE долларын индексийн гэрээгээр хэмжигдэнэ.",
+              "The CFTC's weekly report: net non-commercial (speculative) longs minus shorts, in thousands of contracts. USD reads through the ICE dollar index contract.")),
+        // MaxAgeDays 6: ECB publishes every TARGET2 business day, so Friday's
+        // rate must survive the weekend plus a Monday holiday. FRED's NASDAQ100
+        // rides the same window.
+        // MaxAgeDays 45: month-end closes, so the newest is up to a month old by
+        // construction and a late provider adds more. Nothing scores from it —
+        // the window only governs whether /seasonality calls its data current.
+        I("MONTHLY_CLOSE", FactorCodes.Season, FactorCategory.Technical, 1, IndicatorUnit.Absolute, 0m, 0m, 45, Impact.Low,
+            L("Сарын хаалтын үнэ", "Month-end close"),
+            L("Улирлын хандлагын түүхий эд. Хосын ханш ECB-ийн сарын лавлагаа ханшаас, алт Alpha Vantage-ийн сарын цувралаас, индексүүд FRED-ээс.",
+              "The raw material of the seasonality view. Pair quotes from the ECB's monthly reference rates, gold from Alpha Vantage's monthly series, indices from FRED.")),
+        I("TREND", FactorCodes.Trend, FactorCategory.Technical, 1, IndicatorUnit.Absolute, 0m, 0m, 6, Impact.Medium,
+            L("Өдрийн хаалтын үнэ", "Daily close"),
+            L("Хосын ханш ECB-ийн өдрийн лавлагаа ханшаас (кроссыг харьцаагаар), Nasdaq нь FRED-ээс. Чиг хандлагын тооцооны түүхий эд.",
+              "Pair quotes from the ECB's daily reference rates (crosses by ratio), Nasdaq from FRED. The raw material of the trend factor.")),
         I("DXY_INDEX", FactorCodes.Dxy, FactorCategory.Sentiment, 1, IndicatorUnit.Index, 0m, 0m, 5, Impact.Medium,
             L("АНУ долларын өргөн индекс (Fed)", "US Dollar Index (Fed broad)"),
             L("Холбооны нөөцийн банкны худалдаагаар жинлэсэн индекс, 2006 он = 100. ICE DXY биш.",
@@ -347,12 +382,81 @@ public static partial class SeedData
         new("UNEMPLOYMENT", "JPY", DataSource.Oecd, "unemployment:JPN", SeriesTransform.Level, SyncCadence.Monthly),
         new("UNEMPLOYMENT", "AUD", DataSource.Oecd, "unemployment:AUS", SeriesTransform.Level, SyncCadence.Monthly),
         new("UNEMPLOYMENT", "CAD", DataSource.Oecd, "unemployment:CAN", SeriesTransform.Level, SyncCadence.Monthly),
-        new("UNEMPLOYMENT", "USD", DataSource.Oecd, "unemployment:USA", SeriesTransform.Level, SyncCadence.Monthly)
+        new("UNEMPLOYMENT", "USD", DataSource.Oecd, "unemployment:USA", SeriesTransform.Level, SyncCadence.Monthly),
 
         // NZD is absent on purpose: New Zealand publishes labour force data
         // quarterly only, and a quarterly series cannot reach the 12 readings the
         // level component needs inside the 500-day load window. It would score on
         // direction alone — see the GDP reasoning in docs/architecture.md.
+
+        // ── COT: net non-commercial positioning, CFTC legacy futures-only (C4) ──
+        // One futures contract per currency; USD reads through the ICE dollar
+        // index contract, where net-long specs are net-long the DOLLAR — which is
+        // what makes the differential meaningful on every USD pair.
+        //
+        // Names are EXACT market_and_exchange_names values, verified live
+        // 2026-08-09. Exactness is load-bearing: the CFTC renames contracts and
+        // leaves the old name serving frozen rows ("U.S. DOLLAR INDEX - ICE
+        // FUTURES U.S." died 2022-02; "USD INDEX - ICE FUTURES U.S." is current).
+        new("COT_NET", "USD", DataSource.Cftc, "USD INDEX - ICE FUTURES U.S.", SeriesTransform.Level, SyncCadence.Weekly),
+        new("COT_NET", "EUR", DataSource.Cftc, "EURO FX - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
+        new("COT_NET", "GBP", DataSource.Cftc, "BRITISH POUND - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
+        new("COT_NET", "JPY", DataSource.Cftc, "JAPANESE YEN - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
+        new("COT_NET", "AUD", DataSource.Cftc, "AUSTRALIAN DOLLAR - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
+        new("COT_NET", "CAD", DataSource.Cftc, "CANADIAN DOLLAR - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
+        new("COT_NET", "CHF", DataSource.Cftc, "SWISS FRANC - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
+        new("COT_NET", "NZD", DataSource.Cftc, "NZ DOLLAR - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
+
+        // ── Asset-level COT: the contract IS the asset, not a currency leg ──
+        // Stored under the asset's SYMBOL as the currency key; the loader keys
+        // releases by (factor, code) without caring whether the code is a
+        // currency, and PositioningContributor reads the symbol first. Probed
+        // live 2026-08-10 — and the rename trap struck again: "E-MINI NASDAQ 100
+        // STOCK INDEX" froze in 1999; the live contract is "NASDAQ MINI".
+        new("COT_NET", "XAUUSD", DataSource.Cftc, "GOLD - COMMODITY EXCHANGE INC.", SeriesTransform.Level, SyncCadence.Weekly),
+        new("COT_NET", "NASDAQ", DataSource.Cftc, "NASDAQ MINI - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
+
+        // ── TREND: daily closes, keyed by asset symbol like asset-level COT ──
+        // ECB reference rates are euro-quoted, so every non-euro pair is a Ratio
+        // of two keys. FRED was rejected for this job by the probe: its DEX*
+        // pairs ship on the H.10's weekly cycle, up to ten days stale — fatal
+        // for a 3-day average. NASDAQ100 on FRED is genuinely daily.
+        //
+        // XAUUSD and DXY have no trend source and no row: FRED's LBMA gold
+        // series were withdrawn (licensing), and the Fed broad index is the
+        // same weekly H.10 problem. An honest gap, like metals COT was until C4.
+        new("TREND", "EURUSD", DataSource.Ecb, "D.USD.EUR.SP00.A", SeriesTransform.Level, SyncCadence.Daily),
+        new("TREND", "GBPUSD", DataSource.Ecb, "D.USD.EUR.SP00.A,D.GBP.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Daily),
+        new("TREND", "USDJPY", DataSource.Ecb, "D.JPY.EUR.SP00.A,D.USD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Daily),
+        new("TREND", "AUDUSD", DataSource.Ecb, "D.USD.EUR.SP00.A,D.AUD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Daily),
+        new("TREND", "NZDUSD", DataSource.Ecb, "D.USD.EUR.SP00.A,D.NZD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Daily),
+        new("TREND", "USDCAD", DataSource.Ecb, "D.CAD.EUR.SP00.A,D.USD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Daily),
+        new("TREND", "USDCHF", DataSource.Ecb, "D.CHF.EUR.SP00.A,D.USD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Daily),
+        new("TREND", "NASDAQ", DataSource.Fred, "NASDAQ100", SeriesTransform.Level, SyncCadence.Daily),
+        // Gold reads GLD, a LABELLED PROXY — no free provider carries spot gold
+        // history (see AlphaVantageClient for the probe trail and the measured
+        // 0.9999 agreement on 14-day averages). Because the printed number is
+        // roughly a tenth of spot, every surface that shows it names the source.
+        new("TREND", "XAUUSD", DataSource.AlphaVantage, "GLD", SeriesTransform.Level, SyncCadence.Daily),
+
+        // ── MONTHLY_CLOSE: two decades of month-end closes for /seasonality ──
+        // Every provider here reaches back far enough to make a hit rate mean
+        // something: the ECB to 1999 (331 months) and Alpha Vantage's monthly
+        // series to 2004 (261). Probed 2026-08-13.
+        //
+        // DXY appears even though it has no daily TREND row: the Fed's weekly
+        // H.10 publication is fatal to a 3-day average and irrelevant to a
+        // month-end one.
+        new("MONTHLY_CLOSE", "EURUSD", DataSource.Ecb, "M.USD.EUR.SP00.A", SeriesTransform.Level, SyncCadence.Monthly),
+        new("MONTHLY_CLOSE", "GBPUSD", DataSource.Ecb, "M.USD.EUR.SP00.A,M.GBP.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Monthly),
+        new("MONTHLY_CLOSE", "USDJPY", DataSource.Ecb, "M.JPY.EUR.SP00.A,M.USD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Monthly),
+        new("MONTHLY_CLOSE", "AUDUSD", DataSource.Ecb, "M.USD.EUR.SP00.A,M.AUD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Monthly),
+        new("MONTHLY_CLOSE", "NZDUSD", DataSource.Ecb, "M.USD.EUR.SP00.A,M.NZD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Monthly),
+        new("MONTHLY_CLOSE", "USDCAD", DataSource.Ecb, "M.CAD.EUR.SP00.A,M.USD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Monthly),
+        new("MONTHLY_CLOSE", "USDCHF", DataSource.Ecb, "M.CHF.EUR.SP00.A,M.USD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Monthly),
+        new("MONTHLY_CLOSE", "XAUUSD", DataSource.AlphaVantage, "monthly:GLD", SeriesTransform.Level, SyncCadence.Monthly),
+        new("MONTHLY_CLOSE", "NASDAQ", DataSource.Fred, "NASDAQ100", SeriesTransform.LevelMonthly, SyncCadence.Monthly),
+        new("MONTHLY_CLOSE", "DXY", DataSource.Fred, "DTWEXBGS", SeriesTransform.LevelMonthly, SyncCadence.Monthly)
     ];
 
     /// <summary>
@@ -435,11 +539,16 @@ public static partial class SeedData
             Frequency = SeriesFrequency.Daily,
             // Fed H.10 ships weekly however often DTWEXBGS is observed.
             Cadence = SyncCadence.Weekly,
-            // 10, not 5: observations are daily but the Fed's H.10 release ships
-            // WEEKLY, so this series is routinely 5-7 days behind through no
-            // fault of the pipeline. Staleness must be set from publication
-            // cadence, not observation frequency.
-            MaxAgeDays = 10,
+            // 14, not 10: observations are daily but the Fed's H.10 release ships
+            // WEEKLY — Monday, carrying data through the previous Friday. The
+            // worst REGULAR case is therefore a Friday observation that stays the
+            // newest one until the Monday ten-plus days later, and a Monday
+            // federal holiday adds another day on top. 10 looked generous and
+            // still expired every Sunday night; it silently voided the DXY factor
+            // for all of forex and metals on 2026-08-10 (coverage 1.00 → 0.885)
+            // before anything else pointed at it. Two full publication cycles is
+            // the honest floor for a weekly release.
+            MaxAgeDays = 14,
             // Fed broad trade-weighted dollar. A different base than the ICE
             // index, which does not matter: percentile normalization is
             // scale-invariant, so swapping the synthetic series for this one

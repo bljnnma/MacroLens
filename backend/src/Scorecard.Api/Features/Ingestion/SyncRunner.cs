@@ -34,6 +34,7 @@ public sealed class SyncRunner(
     AppDbContext db,
     SyncSeriesHandler seriesHandler,
     SyncReleasesHandler releasesHandler,
+    SyncCotReportsHandler cotHandler,
     CalculateScoresHandler scoresHandler,
     FredClient fred,
     ILogger<SyncRunner> logger)
@@ -197,7 +198,7 @@ public sealed class SyncRunner(
                 schedule.SourceKind, schedule.SourceCode, schedule.SourceCurrency, schedule.Cadence,
                 true, changed, schedule.NextDueAt, null);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!IsShutdown(ex, ct))
         {
             schedule.ConsecutiveFailures++;
             schedule.LastError = Truncate(ex.Message, 500);
@@ -214,6 +215,25 @@ public sealed class SyncRunner(
                 false, 0, schedule.NextDueAt, schedule.LastError);
         }
     }
+
+    /// <summary>
+    /// True only when the host is genuinely shutting down.
+    ///
+    /// The obvious `ex is not OperationCanceledException` filter is wrong, and
+    /// wrong in the worst way: <see cref="HttpClient"/> reports its own TIMEOUT
+    /// as a <see cref="TaskCanceledException"/>, which derives from
+    /// OperationCanceledException. A slow provider therefore escaped the catch
+    /// entirely and aborted the whole tick — no failure counted, no error
+    /// recorded, no backoff, and every source ordered after it left unpolled.
+    /// The schedule row then read as perfectly healthy (0 failures, no error)
+    /// while its last success quietly aged; gold's trend sat three days stale
+    /// that way with nothing pointing at it.
+    ///
+    /// The token tells the two apart: on shutdown it is cancelled, on a request
+    /// timeout it is not.
+    /// </summary>
+    internal static bool IsShutdown(Exception ex, CancellationToken ct) =>
+        ex is OperationCanceledException && ct.IsCancellationRequested;
 
     private async Task<int> PollSeriesAsync(string code, CancellationToken ct)
     {
@@ -237,6 +257,23 @@ public sealed class SyncRunner(
         if (result is null)
             throw new InvalidOperationException(
                 $"Provider returned no usable rows for indicator {code}/{currency}.");
+
+        // Refresh the raw legs for the same market, if this indicator has any.
+        // Filtered by provider and factor inside the handler rather than by an
+        // "if code == COT_NET" here, so the runner keeps knowing nothing about
+        // which indicator happens to be a COT one.
+        var legs = await cotHandler.HandleAsync(code, currency, ct);
+
+        // Counted separately: the legs are a display enrichment, and a week
+        // where only they moved must not read as a scoring input having
+        // changed, which is what triggers a recalculation.
+        foreach (var market in legs.Markets)
+        {
+            if (market.Inserted + market.Updated > 0)
+                logger.LogInformation(
+                    "COT legs for {Code}: {Inserted} new, {Updated} restated, latest {Latest}.",
+                    market.Code, market.Inserted, market.Updated, market.LatestReport);
+        }
 
         return result.Inserted + result.Updated;
     }

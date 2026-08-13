@@ -1,7 +1,7 @@
 import { ASSETS, ASSET_BY_SYMBOL } from './assets';
 import { buildCalendar } from './calendar';
 import { CURRENCIES, CURRENCY_SCORES } from './currency-scores';
-import { computeAssetScore } from './engine';
+import { BASE_SCORE, computeAssetScore } from './engine';
 import { FACTORS } from './factors';
 import { buildHistory } from './history';
 import { INDICATORS } from './indicators';
@@ -16,6 +16,7 @@ import type {
   Market,
   MarketSnapshot,
   ScoreHistoryPoint,
+  SetupSort,
   TopSetupItem,
 } from './types';
 
@@ -66,10 +67,28 @@ export function getEngineVersion() {
  * Assets below the coverage floor are excluded from the ranking but never
  * hidden — they stay visible on Markets and on their own detail page.
  */
-export function getTopSetups(limit = 8, market?: Market): TopSetupItem[] {
-  return getAllScores()
+export function getTopSetups(
+  limit = 8,
+  market?: Market,
+  sort: SetupSort = 'score'
+): TopSetupItem[] {
+  const eligible = getAllScores()
     .filter((s) => s.isSufficient)
-    .filter((s) => (market ? s.market === market : true))
+    .filter((s) => (market ? s.market === market : true));
+
+  // getAllScores already returns the league table, so only conviction reorders.
+  // Tiebreaks match the backend's SetupRanking: bullish first, then symbol.
+  const ranked =
+    sort === 'conviction'
+      ? [...eligible].sort(
+          (a, b) =>
+            Math.abs(b.score - BASE_SCORE) - Math.abs(a.score - BASE_SCORE) ||
+            b.score - a.score ||
+            a.symbol.localeCompare(b.symbol)
+        )
+      : eligible;
+
+  return ranked
     .slice(0, limit)
     .map((s, i) => ({
       rank: i + 1,

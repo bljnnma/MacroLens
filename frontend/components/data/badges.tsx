@@ -62,6 +62,7 @@ const CATEGORY_TONE: Record<FactorCategory, string> = {
   labour: 'text-fg-muted',
   sentiment: 'text-fg-muted',
   positioning: 'text-fg-subtle',
+  technical: 'text-fg-subtle',
 };
 
 export function CategoryLabel({ category }: { category: FactorCategory }) {

@@ -14,7 +14,9 @@ public class SyncScheduleConfiguration : IEntityTypeConfiguration<SyncSchedule>
         b.Property(x => x.SourceCode).HasMaxLength(30).IsRequired();
         // Not fixed-length: market series store "" here, and a bpchar(3) would
         // pad it to three spaces and break equality against string.Empty.
-        b.Property(x => x.SourceCurrency).HasMaxLength(3).IsRequired();
+        // Widened with the release/source columns: schedules for asset-level
+        // COT carry the instrument code ("XAUUSD") as their currency key.
+        b.Property(x => x.SourceCurrency).HasMaxLength(12).IsRequired();
 
         // The natural key. Reconciliation on startup upserts against it, so a
         // duplicate here would mean one source polled twice per tick. Currency

@@ -61,11 +61,17 @@ public sealed class CatalogueEndpoints : IEndpoint
         }).WithName("ListIndicators").WithTags("Catalogue").Produces<IEnumerable<IndicatorDto>>();
 
         app.MapGet("/api/v1/meta/profiles/{market}/active", async (
-            Market market, AppDbContext db, CancellationToken ct) =>
+            string market, AppDbContext db, CancellationToken ct) =>
         {
+            // A route segment binds the same case-sensitive way a query value
+            // does, so /profiles/forex/active was a 400 while the document this
+            // endpoint returns calls that market "forex".
+            if (!QueryEnum.TryParse<Market>(market, out var m) || m is null)
+                return QueryEnum.Rejected<Market>("market", market);
+
             var profile = await db.ScoringProfiles.AsNoTracking()
                 .Include(p => p.Weights)
-                .FirstOrDefaultAsync(p => p.Market == market && p.IsActive, ct);
+                .FirstOrDefaultAsync(p => p.Market == m && p.IsActive, ct);
 
             if (profile is null) return Results.NotFound();
 

@@ -10,13 +10,17 @@ public static partial class SeedData
     /// editing <see cref="Profiles"/> ships a new profile through reconciliation;
     /// the previous version is deactivated, never edited (rule R3).
     /// </summary>
-    public const int ProfileVersion = 2;
+    public const int ProfileVersion = 6;
 
     /// <summary>
-    /// Profile v2 — five weighted factors.
+    /// Profile v4 — COT on every market.
     ///
-    /// v1 carried nine. Four were retired because they could not be scored
-    /// honestly rather than because they do not matter:
+    /// v3 (2026-08-09) brought COT back for Forex and DollarIndex once the CFTC
+    /// integration gave it a source. v4 (2026-08-10) extends it to Metals and
+    /// Indices through ASSET-LEVEL contracts — COMEX gold and the CME Nasdaq
+    /// mini — because for those markets the instrument the specs bet on is the
+    /// asset itself, not a currency leg. GDP, PMI and RETAIL stay retired —
+    /// their reasons still stand:
     /// <list type="bullet">
     /// <item><b>GDP</b> — quarterly, so it can never reach the 12 readings the
     /// level component needs inside the load window; direction-only, capped at
@@ -26,8 +30,13 @@ public static partial class SeedData
     /// for the other six currencies.</item>
     /// <item><b>RETAIL</b> — never sourced beyond USD; a factor present on one
     /// side of a pair cannot form a differential.</item>
-    /// <item><b>COT</b> — weight was already zero, so the row only added noise.</item>
     /// </list>
+    ///
+    /// COT's weight (10) is deliberately junior to every macro factor: it is a
+    /// positioning echo of the same story rates and inflation tell, not an
+    /// independent driver, and it whipsaws — specs flip weekly, policy does not.
+    /// The weight came from RATE (34→30), CPI (24→22) and LABOUR (21→19), whose
+    /// relative order is unchanged.
     ///
     /// Real policy rate (nominal minus inflation) is deliberately NOT a factor.
     /// With RATE and CPI both weighted it is a linear combination of the two and
@@ -36,31 +45,50 @@ public static partial class SeedData
     /// </summary>
     public static List<ScoringProfile> Profiles(DateTimeOffset asOf) =>
     [
-        // Weights keep v1's relative judgement, renormalised from 74 to 100.
+        // v5 adds TREND at 12 — the largest non-macro weight but still junior to
+        // every macro pillar. Macro says where price SHOULD go; trend reports
+        // where it IS going; when they disagree the score should lean macro,
+        // because that disagreement is exactly the setup this product exists to
+        // surface.
         P(Market.Forex, "Forex Core", asOf,
-            (FactorCodes.Rate, 34m, 1), (FactorCodes.Cpi, 24m, 1), (FactorCodes.Labour, 21m, 1),
-            (FactorCodes.Dxy, 13m, 1), (FactorCodes.Yield, 8m, 1)),
+            (FactorCodes.Rate, 27m, 1), (FactorCodes.Cpi, 20m, 1), (FactorCodes.Labour, 17m, 1),
+            (FactorCodes.Trend, 12m, 1), (FactorCodes.Cot, 9m, 1), (FactorCodes.Dxy, 8m, 1),
+            (FactorCodes.Yield, 7m, 1)),
 
         // Gold has no labour row, as in v1: it is not scored against another
-        // economy, so a domestic employment reading has no counterpart.
+        // economy, so a domestic employment reading has no counterpart. COT
+        // arrived in v4 as the COMEX gold contract itself — an asset-level
+        // reading, not the currency differential, which here would have reduced
+        // to the USD leg DXY already carries.
+        // TREND arrived for metals in v6 through the accumulating gold feed. In
+        // production the factor reads "unavailable" (coverage 0.90) until
+        // fourteen closes have banked — an honest gap that closes by itself,
+        // like NZD labour's.
         P(Market.Metals, "Metals Core", asOf,
-            (FactorCodes.Yield, 30m, 1), (FactorCodes.Dxy, 30m, 1), (FactorCodes.Rate, 26m, 1),
-            (FactorCodes.Cpi, 14m, 1)),
+            (FactorCodes.Yield, 24m, 1), (FactorCodes.Dxy, 24m, 1), (FactorCodes.Rate, 22m, 1),
+            (FactorCodes.Cpi, 11m, 1), (FactorCodes.Cot, 9m, 1), (FactorCodes.Trend, 10m, 1)),
 
         // No DXY row: scoring the dollar index by the dollar index is circular.
-        // RATE is moderated from a straight renormalisation (45) to 40 — with
-        // only four factors, a score that is nearly half one input stops being a
-        // multi-factor reading.
+        // COT is NOT circular here, and is in fact at its cleanest: the ICE
+        // dollar index contract is speculators' direct bet on this exact asset,
+        // with no differential to dilute it.
         P(Market.DollarIndex, "Dollar Index Core", asOf,
-            (FactorCodes.Rate, 40m, 1), (FactorCodes.Cpi, 25m, 1), (FactorCodes.Labour, 25m, 1),
-            (FactorCodes.Yield, 10m, 1)),
+            (FactorCodes.Rate, 36m, 1), (FactorCodes.Cpi, 23m, 1), (FactorCodes.Labour, 21m, 1),
+            (FactorCodes.Cot, 10m, 1), (FactorCodes.Yield, 10m, 1)),
 
         // Polarity earns its keep here: tighter policy and higher real yields are
         // bearish for equities, which no pure currency mapping can express.
-        // Labour stays positive — a strong economy supports earnings.
+        // Labour stays positive — a strong economy supports earnings. COT (v4)
+        // is the CME Nasdaq mini's own positioning, polarity +1: specs net long
+        // the index is bullish the index, no inversion involved.
+        // TREND polarity +1: the closes are the index's own, no inversion.
+        // Metals and DollarIndex carry no TREND row — FRED's LBMA gold series
+        // were withdrawn and the Fed broad index ships weekly; a trend factor
+        // that is structurally a week old would whipsaw on stale data.
         P(Market.Indices, "Index Core", asOf,
-            (FactorCodes.Yield, 35m, -1), (FactorCodes.Rate, 34m, -1), (FactorCodes.Cpi, 14m, -1),
-            (FactorCodes.Labour, 9m, 1), (FactorCodes.Dxy, 8m, -1))
+            (FactorCodes.Yield, 28m, -1), (FactorCodes.Rate, 27m, -1), (FactorCodes.Cpi, 12m, -1),
+            (FactorCodes.Labour, 7m, 1), (FactorCodes.Dxy, 5m, -1), (FactorCodes.Cot, 9m, 1),
+            (FactorCodes.Trend, 12m, 1))
     ];
 
     private static ScoringProfile P(Market market, string name, DateTimeOffset asOf,
@@ -156,7 +184,21 @@ public static partial class SeedData
             ("USD", -12.4m, null, -6.1m), ("EUR", 48.2m, null, 39.7m),
             ("GBP", 31.5m, null, 24.9m), ("JPY", 62.8m, null, 41.3m),
             ("AUD", 3.1m, null, 2.4m), ("CHF", -18.6m, null, -14.2m),
-            ("CAD", -22.4m, null, -19.8m), ("NZD", -1.2m, null, 0.6m)
+            ("CAD", -22.4m, null, -19.8m), ("NZD", -1.2m, null, 0.6m),
+            // Asset-level contracts, keyed by symbol rather than currency:
+            // gold via COMEX, Nasdaq via the CME mini.
+            ("XAUUSD", 186.3m, null, 171.8m), ("NASDAQ", -14.6m, null, -8.9m)
+        ]),
+        // Daily closes for the trend factor, keyed by symbol. The stated
+        // actual/previous fix the newest two closes; the generated scatter
+        // supplies the rest of the 14-day window.
+        ("TREND",
+        [
+            ("EURUSD", 1.0865m, null, 1.0851m), ("GBPUSD", 1.2712m, null, 1.2745m),
+            ("USDJPY", 152.40m, null, 151.80m), ("AUDUSD", 0.6588m, null, 0.6601m),
+            ("NZDUSD", 0.5879m, null, 0.5866m), ("USDCAD", 1.3684m, null, 1.3702m),
+            ("USDCHF", 0.8081m, null, 0.8069m), ("NASDAQ", 29722m, null, 29510m),
+            ("XAUUSD", 2412.5m, null, 2398.2m)
         ])
     ];
 

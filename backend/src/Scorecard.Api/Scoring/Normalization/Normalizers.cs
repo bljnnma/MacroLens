@@ -214,6 +214,51 @@ public static class TrendNormalizer
     }
 }
 
+/// <summary>
+/// Price trend from daily closes: a 3-day against a 14-day simple moving
+/// average, moderated by the 14-day slope. The construction is EdgeFinder's
+/// published one, adopted deliberately so the column reads the same way for a
+/// trader coming from there.
+///
+/// This is a DESCRIPTION of the recent path — "price sits above its two-week
+/// average" — not a forecast. The founding no-prediction rule bars claims about
+/// where price goes next, not statements about where it has been.
+/// </summary>
+public static class PriceTrendNormalizer
+{
+    public const int LongWindow = 14;
+    public const int ShortWindow = 3;
+
+    /// <summary>
+    /// Null below 15 closes: the slope needs yesterday's 14-day average too,
+    /// and a truncated window would silently become a different indicator.
+    /// </summary>
+    public static short? Evaluate(IReadOnlyList<decimal> closes)
+    {
+        if (closes.Count < LongWindow + 1) return null;
+
+        var shortAvg = Average(closes, ShortWindow, 0);
+        var longAvg = Average(closes, LongWindow, 0);
+        var longAvgPrior = Average(closes, LongWindow, 1);
+
+        var slope = longAvg > longAvgPrior ? 1 : -1;
+
+        // Crossover carries ±2; a disagreeing slope pulls one step back toward
+        // zero. ±2 therefore means aligned momentum, ±1 means conflicted.
+        if (shortAvg > longAvg) return (short)(slope < 0 ? 1 : 2);
+        if (shortAvg < longAvg) return (short)(slope > 0 ? -1 : -2);
+        return (short)slope;
+    }
+
+    private static decimal Average(IReadOnlyList<decimal> closes, int length, int back)
+    {
+        var sum = 0m;
+        for (var i = closes.Count - back - length; i < closes.Count - back; i++)
+            sum += closes[i];
+        return sum / length;
+    }
+}
+
 public static class PercentileNormalizer
 {
     public const int MinimumWindow = 60;

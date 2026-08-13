@@ -94,7 +94,8 @@ public class IndicatorSourceConfiguration : IEntityTypeConfiguration<IndicatorSo
     {
         b.ToTable("indicator_sources");
         b.HasKey(x => x.Id);
-        b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsRequired();
+        // Instrument codes ride here too since v4 (see FactConfigurations).
+        b.Property(x => x.CurrencyCode).HasMaxLength(12).IsRequired();
         b.Property(x => x.ProviderSeriesId).HasMaxLength(120).IsRequired();
 
         // One provider per indicator per currency. Two rows would mean the same

@@ -29,29 +29,43 @@ export function TopSetupsTable({
   rows,
   showFilters = true,
   compact = false,
+  maxRows,
+  sortedByScore = true,
 }: {
   rows: SetupRow[];
   showFilters?: boolean;
   compact?: boolean;
+  /**
+   * Trim AFTER the market filter, not before. The dashboard used to be handed a
+   * pre-truncated eight rows and filter those, so the only metal fell outside
+   * the cut and the Metals tab rendered an empty state. Pass the full ranking
+   * and cap the display here instead.
+   */
+  maxRows?: number;
+  /**
+   * Whether `rows` descends by score. The neutral divider is only meaningful in
+   * that order — under a conviction sort the rows cross 50 repeatedly and a
+   * single line would sit in an arbitrary place.
+   */
+  sortedByScore?: boolean;
 }) {
   const t = useTranslations();
   const [market, setMarket] = useState<Market | 'all'>('all');
 
-  const visible = useMemo(
-    () =>
-      rows.filter((r) =>
-        market === 'all'
-          ? true
-          : market === 'indices'
-            ? r.market === 'indices' || r.market === 'dollarIndex'
-            : r.market === market
-      ),
-    [rows, market]
-  );
+  const visible = useMemo(() => {
+    const filtered = rows.filter((r) =>
+      market === 'all'
+        ? true
+        : market === 'indices'
+          ? r.market === 'indices' || r.market === 'dollarIndex'
+          : r.market === market
+    );
+    return maxRows === undefined ? filtered : filtered.slice(0, maxRows);
+  }, [rows, market, maxRows]);
 
   // The neutral line is where the model's central concept becomes visible:
   // 50 is not a sort position, it is the boundary the score is measured from.
-  const dividerIndex = visible.findIndex((r) => r.score < BASE_SCORE);
+  const dividerIndex = sortedByScore ? visible.findIndex((r) => r.score < BASE_SCORE) : -1;
 
   return (
     <div className="overflow-hidden rounded-[12px] border border-line bg-surface">

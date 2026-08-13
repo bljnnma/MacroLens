@@ -1,9 +1,51 @@
 using Scorecard.Api.Domain;
 using Scorecard.Api.Infrastructure.Database.ReadModel;
 using Scorecard.Api.Infrastructure.Localization;
+using Scorecard.Api.Scoring;
 using Scorecard.Api.Shared;
 
 namespace Scorecard.Api.Features.TopSetups;
+
+/// <summary>
+/// How the ranking is ordered before <c>limit</c> truncates it.
+/// </summary>
+public enum SetupSort
+{
+    /// <summary>Highest score first. The Markets ordering — a league table.</summary>
+    Score = 0,
+
+    /// <summary>
+    /// Furthest from the neutral line first, in either direction.
+    ///
+    /// A score of 37 is not a weak setup, it is a strong bearish one. Ordering by
+    /// score alone stacks the whole short side at the bottom, where a limit cuts
+    /// it away: at limit 8 of 10 assets this hid the second-strongest reading in
+    /// the universe while keeping the most neutral one.
+    /// </summary>
+    Conviction = 1
+}
+
+/// <summary>
+/// Ordering only, no I/O — the ranking rule is the part worth pinning down in a
+/// test, so it does not live inside a handler that needs a database.
+/// </summary>
+public static class SetupRanking
+{
+    public static IOrderedEnumerable<AssetScore> Apply(
+        IEnumerable<AssetScore> scores, SetupSort sort) => sort switch
+    {
+        SetupSort.Conviction => scores
+            .OrderByDescending(s => Math.Abs(s.Score - EngineVersion.BaseScore))
+            // Ties break bullish-first, then by symbol, so equal conviction does
+            // not leave the order at the mercy of the row order the database
+            // happened to return.
+            .ThenByDescending(s => s.Score)
+            .ThenBy(s => s.Asset!.Symbol, StringComparer.Ordinal),
+        _ => scores
+            .OrderByDescending(s => s.Score)
+            .ThenBy(s => s.Asset!.Symbol, StringComparer.Ordinal)
+    };
+}
 
 public sealed record TopSetupItem(
     int Rank,
@@ -31,16 +73,20 @@ public sealed class GetTopSetupsHandler(
     ILocaleContext locale)
 {
     public async Task<IReadOnlyList<TopSetupItem>> HandleAsync(
-        Market? market, int limit, CancellationToken ct)
+        Market? market, int limit, SetupSort sort, CancellationToken ct)
     {
         var scores = await query.LatestAsync(ct);
         var byAsset = await provenance.EvaluateAsync(scores.Select(s => s.Asset!), ct);
 
-        return scores
+        var eligible = scores
             // Insufficient coverage is excluded from the RANKING but the score
             // still exists and stays visible on the asset's own page.
             .Where(s => s.IsSufficient)
-            .Where(s => market is null || s.Asset!.Market == market)
+            .Where(s => market is null || s.Asset!.Market == market);
+
+        // Ordered here rather than in LatestScoresQuery: that query feeds Markets
+        // and the heatmap too, and both want the league table.
+        return SetupRanking.Apply(eligible, sort)
             .Take(limit)
             .Select((s, i) =>
             {
@@ -67,10 +113,19 @@ public sealed class GetTopSetupsEndpoint : IEndpoint
     public void Map(IEndpointRouteBuilder app) =>
         app.MapGet("/api/v1/top-setups", async (
                 GetTopSetupsHandler handler,
-                Market? market,
+                string? market,
                 int? limit,
+                string? sort,
                 CancellationToken ct) =>
-            Results.Ok(await handler.HandleAsync(market, limit ?? 8, ct)))
+        {
+            if (!QueryEnum.TryParse<Market>(market, out var m))
+                return QueryEnum.Rejected<Market>("market", market);
+            if (!QueryEnum.TryParse<SetupSort>(sort, out var s))
+                return QueryEnum.Rejected<SetupSort>("sort", sort);
+
+            return Results.Ok(
+                await handler.HandleAsync(m, limit ?? 8, s ?? SetupSort.Score, ct));
+        })
             .WithName("GetTopSetups")
             .WithTags("Dashboard")
             // Declared explicitly: without it the OpenAPI document carries no

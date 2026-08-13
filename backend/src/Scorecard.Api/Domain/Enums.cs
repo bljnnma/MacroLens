@@ -26,7 +26,10 @@ public enum FactorCategory : short
     Growth = 3,
     Labour = 4,
     Sentiment = 5,
-    Positioning = 6
+    Positioning = 6,
+
+    /// <summary>Price-derived readings — the trend factor. Not an economic release.</summary>
+    Technical = 7
 }
 
 /// <summary>
@@ -97,7 +100,14 @@ public enum SeriesTransform : short
     PeriodChange = 4,
 
     /// <summary>Mean of several series — the PMI proxy blends regional Fed surveys.</summary>
-    BlendAverage = 5
+    BlendAverage = 5,
+
+    /// <summary>
+    /// First series divided by the second, matched by date. How non-euro pairs
+    /// are built from the ECB's euro-quoted reference rates:
+    /// USDJPY = (JPY per EUR) / (USD per EUR).
+    /// </summary>
+    Ratio = 7
 }
 
 /// <summary>Provenance for every imported value — see architecture.md §5.</summary>
@@ -116,5 +126,15 @@ public enum DataSource : short
     // only because neither one alone is current for all six.
     Bis = 7,
     Eurostat = 8,
-    Oecd = 9
+    Oecd = 9,
+
+    /// <summary>
+    /// gold-api.com. Retired 2026-08-13 after one day: it served keyless live
+    /// spot but no history, and Alpha Vantage's GLD backfills instantly. The
+    /// value stays because stored rows reference it (rule R2).
+    /// </summary>
+    GoldApi = 10,
+
+    /// <summary>Alpha Vantage TIME_SERIES_DAILY — listed-ticker closes, free key.</summary>
+    AlphaVantage = 11
 }

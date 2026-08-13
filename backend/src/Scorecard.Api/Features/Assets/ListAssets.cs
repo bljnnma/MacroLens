@@ -50,8 +50,13 @@ public sealed class ListAssetsEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder app) =>
         app.MapGet("/api/v1/assets", async (
-                ListAssetsHandler handler, Market? market, CancellationToken ct) =>
-            Results.Ok(await handler.HandleAsync(market, ct)))
+                ListAssetsHandler handler, string? market, CancellationToken ct) =>
+        {
+            if (!QueryEnum.TryParse<Market>(market, out var m))
+                return QueryEnum.Rejected<Market>("market", market);
+
+            return Results.Ok(await handler.HandleAsync(m, ct));
+        })
             .WithName("ListAssets")
             .WithTags("Assets")
             .Produces<IReadOnlyList<TopSetupItem>>();

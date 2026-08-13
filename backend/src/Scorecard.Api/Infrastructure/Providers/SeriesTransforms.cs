@@ -40,8 +40,9 @@ public static class SeriesTransforms
             SeriesTransform.YearOverYearPercent =>
                 YearOverYear(ordered),
 
-            // Blends are combined before this point, so by here they are levels.
-            SeriesTransform.BlendAverage =>
+            // Blends and ratios are combined before this point, so by here they
+            // are levels.
+            SeriesTransform.BlendAverage or SeriesTransform.Ratio =>
                 ordered.Select(o => new DerivedReading(o.Date, o.Value)).ToList(),
 
             _ => ordered.Select(o => new DerivedReading(o.Date, o.Value)).ToList()
@@ -86,6 +87,34 @@ public static class SeriesTransforms
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// How multiple fetched series become one, before <see cref="Apply"/> runs.
+    /// Ratio divides, everything else averages — the ONLY transform-aware step
+    /// in the combining, so blends keep working exactly as before.
+    /// </summary>
+    public static IReadOnlyList<ProviderObservation> Combine(
+        SeriesTransform transform,
+        IReadOnlyList<IReadOnlyList<ProviderObservation>> series) =>
+        transform == SeriesTransform.Ratio ? Ratio(series) : Blend(series);
+
+    /// <summary>
+    /// First series over the second, matched by calendar date — a missing day on
+    /// either side drops the date rather than pairing Tuesday with Wednesday.
+    /// </summary>
+    public static IReadOnlyList<ProviderObservation> Ratio(
+        IReadOnlyList<IReadOnlyList<ProviderObservation>> series)
+    {
+        if (series.Count != 2) return [];
+
+        var denominator = series[1].ToDictionary(o => o.Date, o => o.Value);
+
+        return series[0]
+            .Where(o => denominator.TryGetValue(o.Date, out var d) && d != 0m)
+            .OrderBy(o => o.Date)
+            .Select(o => new ProviderObservation(o.Date, Math.Round(o.Value / denominator[o.Date], 6)))
+            .ToList();
     }
 
     /// <summary>Averages several series on the dates they share.</summary>

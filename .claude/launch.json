@@ -2,6 +2,19 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "macroscore-api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "backend/src/Scorecard.Api",
+        "--launch-profile",
+        "http"
+      ],
+      "cwd": ".",
+      "port": 5169
+    },
+    {
       "name": "macroscore-web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],

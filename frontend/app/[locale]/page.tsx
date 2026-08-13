@@ -32,7 +32,9 @@ export default async function DashboardPage({
   // independent reads.
   const [snapshot, setups, heatmap, releases] = await Promise.all([
     fetchMarketSnapshot(lang),
-    fetchTopSetups(lang, 8),
+    // The whole ranking, not the top eight: the table filters by market before
+    // it trims to eight, so it needs every row to filter over.
+    fetchTopSetups(lang, 50, undefined, 'conviction'),
     fetchHeatmap(lang, 6),
     fetchRecentReleases(lang, 4),
   ]);
@@ -122,7 +124,7 @@ export default async function DashboardPage({
           hint={t('dashboard.topSetupsHint')}
           action={<SectionLink href="/markets" label={t('common.viewAll')} />}
         />
-        <TopSetupsTable rows={rows} />
+        <TopSetupsTable rows={rows} maxRows={8} sortedByScore={false} />
       </section>
 
       <section className="grid grid-cols-1 gap-8 xl:grid-cols-[1.6fr_1fr]">

@@ -15,7 +15,7 @@ public abstract class FactorContributorBase : IScoreContributor
     /// <summary>Per-currency normalized score, or null when unusable.</summary>
     protected abstract CurrencyReading? Read(ScoringContext context, string currency);
 
-    public FactorEvaluation? Evaluate(ScoringContext context, ProfileWeight weight)
+    public virtual FactorEvaluation? Evaluate(ScoringContext context, ProfileWeight weight)
     {
         if (!context.Factors.TryGetValue(FactorCode, out var factor)) return null;
 
@@ -213,6 +213,34 @@ public sealed class RetailSalesContributor : ReleaseContributor
 public sealed class PositioningContributor : ReleaseContributor
 {
     public override string FactorCode => FactorCodes.Cot;
+
+    /// <summary>
+    /// COT is instrument positioning, and the instrument is not always a
+    /// currency. Gold's speculators bet through the COMEX gold contract and
+    /// Nasdaq's through the CME mini — not through any currency leg. When a
+    /// release exists under the ASSET's own symbol, it wins outright and the
+    /// currency differential never runs.
+    ///
+    /// The alternative — routing gold through the USD leg — would double-count
+    /// dollar strength (DXY already carries it) while labelling it "gold
+    /// positioning", which is the same lie the DXY rename fixed.
+    /// </summary>
+    public override FactorEvaluation? Evaluate(ScoringContext context, ProfileWeight weight)
+    {
+        var direct = Read(context, context.Asset.Symbol);
+        if (direct is null) return base.Evaluate(context, weight);
+
+        var normalized = Rounding.ToNormalized(weight.Polarity * direct.Score);
+
+        return new FactorEvaluation(
+            FactorCode,
+            normalized,
+            direct.RawValue,
+            direct.LabelMn,
+            direct.LabelEn,
+            // Direction +1: the contract is a bet ON the asset itself.
+            [new ReadingDetail(context.Asset.Symbol, 1, direct)]);
+    }
 }
 
 public sealed class DollarStrengthContributor : SeriesContributor
@@ -223,6 +251,53 @@ public sealed class DollarStrengthContributor : SeriesContributor
 public sealed class YieldContributor : SeriesContributor
 {
     public override string FactorCode => FactorCodes.Yield;
+}
+
+/// <summary>
+/// Price trend, read per ASSET like asset-level COT: the closes live under the
+/// asset's own symbol, because a trend belongs to the traded instrument, not to
+/// either of its currencies. Never enters the currency differential.
+/// </summary>
+public sealed class TrendContributor : FactorContributorBase
+{
+    public override string FactorCode => FactorCodes.Trend;
+
+    /// <summary>Unreachable — Evaluate never routes through the currency path.</summary>
+    protected override CurrencyReading? Read(ScoringContext context, string currency) => null;
+
+    public override FactorEvaluation? Evaluate(ScoringContext context, ProfileWeight weight)
+    {
+        var snapshot = context.Release(FactorCode, context.Asset.Symbol);
+        if (snapshot is null) return null;
+
+        var age = context.AsOfUtc - snapshot.Release.ReleasedAt;
+        if (age.TotalDays > snapshot.Indicator.MaxAgeDays) return null;
+        if (snapshot.Release.Actual is not { } close) return null;
+
+        var score = PriceTrendNormalizer.Evaluate(snapshot.History);
+        if (score is null) return null;
+
+        var aligned = Math.Abs(score.Value) == 2;
+        var rising = score.Value > 0;
+
+        // Pair quotes need four decimals, an index level none — the magnitude
+        // decides, the same rule the frontend's priceDigits applies.
+        var printed = close >= 100m
+            ? close.ToString("0", System.Globalization.CultureInfo.InvariantCulture)
+            : close.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture);
+
+        var mn = $"{printed} · 3х {(rising ? ">" : "<")} 14х SMA" +
+                 (aligned ? ", налалт нийцтэй" : ", налалт зөрсөн");
+        var en = $"{printed} · 3d {(rising ? "above" : "below")} 14d SMA" +
+                 (aligned ? ", slope agrees" : ", slope disagrees");
+
+        var reading = new CurrencyReading(score.Value, close, mn, en);
+        var normalized = Rounding.ToNormalized(weight.Polarity * score.Value);
+
+        return new FactorEvaluation(
+            FactorCode, normalized, close, mn, en,
+            [new ReadingDetail(context.Asset.Symbol, 1, reading)]);
+    }
 }
 
 public static class FactorCodes
@@ -243,4 +318,18 @@ public static class FactorCodes
     public const string Dxy = "DXY";
     public const string Yield = "YIELD";
     public const string Cot = "COT";
+    public const string Trend = "TREND";
+
+    /// <summary>
+    /// Monthly closes behind the seasonality screen. NEVER carried by a profile,
+    /// and that is a decision rather than an omission: "May was weak in 8 of 22
+    /// years" is a historical fact, but weighting it into a score asserts that
+    /// May WILL be weak — a calendar-based forecast, which is exactly what the
+    /// founding no-prediction rule bars. Trend escapes that test by describing
+    /// where price is now; seasonality cannot.
+    ///
+    /// The measurements agree with the principle: across gold's 22 years only
+    /// January clears a 68% hit rate, and eleven months sit inside the noise.
+    /// </summary>
+    public const string Season = "SEASON";
 }

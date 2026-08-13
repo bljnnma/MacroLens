@@ -17,10 +17,12 @@ export function ShellFrame({
   children,
   engine,
   searchItems,
+  account,
 }: {
   children: ReactNode;
   engine: EngineStatus;
   searchItems: SearchItem[];
+  account: ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -49,6 +51,7 @@ export function ShellFrame({
           searchItems={searchItems}
           onOpenMobileNav={() => setMobileOpen(true)}
           mobileNavIcon={<Menu className="size-4" />}
+          account={account}
         />
         <main className="mx-auto w-full max-w-[1280px] px-5 pb-24 pt-8 sm:px-8">{children}</main>
       </div>

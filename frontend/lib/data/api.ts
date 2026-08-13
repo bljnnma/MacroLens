@@ -1,12 +1,19 @@
-import { apiGet } from './client';
+import { ApiError, apiGet } from './client';
 import type {
   AssetDetailView,
   CalendarEventView,
+  CotBoardView,
+  CotDetailView,
+  SeasonalityListView,
+  SeasonalityView,
+  TrendBoardView,
+  TrendDetailView,
   HeatmapView,
   IndicatorView,
   MarketSnapshotView,
   MetaView,
   ScoreHistoryView,
+  SetupSort,
   TopSetupView,
 } from './types';
 import type { Market } from '@/lib/mock/types';
@@ -31,10 +38,15 @@ const UNIT: Record<string, string> = {
   absolute: '',
 };
 
-export async function apiTopSetups(locale: string, limit = 8, market?: Market) {
+export async function apiTopSetups(
+  locale: string,
+  limit = 8,
+  market?: Market,
+  sort?: SetupSort
+) {
   return apiGet<TopSetupView[]>('/api/v1/top-setups', {
     locale,
-    query: { limit, market },
+    query: { limit, market, sort },
   });
 }
 
@@ -46,6 +58,64 @@ export async function apiRankedAssets(locale: string) {
 
 export async function apiMeta(locale: string) {
   return apiGet<MetaView>('/api/v1/meta', { locale, revalidate: 30 });
+}
+
+export async function apiCotDetail(locale: string, code: string) {
+  try {
+    const detail = await apiGet<CotDetailView>(`/api/v1/cot/${encodeURIComponent(code)}`, {
+      locale,
+      revalidate: 300,
+    });
+
+    // Defaulted here, not at the call site: the five-minute fetch cache can
+    // still be serving a body that predates this field, and that body is shared
+    // across every reader. `weeks.map` on undefined would take the page down
+    // for the remainder of the window.
+    return { ...detail, weeks: detail.weeks ?? [] };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function apiSeasonality(locale: string) {
+  // Monthly data: a day of caching is still finer than the data changes.
+  return apiGet<SeasonalityListView>('/api/v1/seasonality', { locale, revalidate: 21600 });
+}
+
+export async function apiSeasonalityDetail(locale: string, symbol: string) {
+  try {
+    return await apiGet<SeasonalityView>(`/api/v1/seasonality/${encodeURIComponent(symbol)}`, {
+      locale,
+      revalidate: 21600,
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function apiTrend(locale: string) {
+  // Daily closes: an hour bounds how fast a fresh ECB print appears.
+  return apiGet<TrendBoardView>('/api/v1/trend', { locale, revalidate: 3600 });
+}
+
+export async function apiTrendDetail(locale: string, symbol: string) {
+  try {
+    return await apiGet<TrendDetailView>(`/api/v1/trend/${encodeURIComponent(symbol)}`, {
+      locale,
+      revalidate: 3600,
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function apiCot(locale: string) {
+  // The report is weekly; five minutes only bounds how long a Friday release
+  // takes to appear, without hammering the API on every page view.
+  return apiGet<CotBoardView>('/api/v1/cot', { locale, revalidate: 300 });
 }
 
 export async function apiHeatmap(locale: string, limit?: number, market?: Market) {

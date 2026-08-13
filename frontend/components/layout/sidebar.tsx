@@ -4,12 +4,16 @@ import { useTranslations } from 'next-intl';
 import {
   BookOpen,
   CalendarClock,
+  CalendarRange,
   Calculator,
   Clock,
   Grid3x3,
   LayoutDashboard,
   LineChart,
+  NotebookPen,
+  Scale,
   Settings,
+  TrendingUp,
 } from 'lucide-react';
 import { Link, usePathname } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
@@ -19,6 +23,13 @@ const NAV = [
   { key: 'dashboard', href: '/', icon: LayoutDashboard },
   { key: 'markets', href: '/markets', icon: LineChart },
   { key: 'heatmap', href: '/heatmap', icon: Grid3x3 },
+  // Directly under the heatmap: drill-downs for two of its columns.
+  { key: 'cot', href: '/cot', icon: Scale },
+  { key: 'trend', href: '/trend', icon: TrendingUp },
+  { key: 'seasonality', href: '/seasonality', icon: CalendarRange },
+  // The journal sits with the market screens rather than under Data: it is
+  // something the trader visits every day, not a reference table.
+  { key: 'journal', href: '/journal', icon: NotebookPen },
   { key: 'calendar', href: '/calendar', icon: CalendarClock },
   { key: 'sessions', href: '/sessions', icon: Clock },
   { key: 'simulator', href: '/simulator', icon: Calculator },

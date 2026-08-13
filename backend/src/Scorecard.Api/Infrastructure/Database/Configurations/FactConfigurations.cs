@@ -11,7 +11,11 @@ public class IndicatorReleaseConfiguration : IEntityTypeConfiguration<IndicatorR
         b.ToTable("indicator_releases");
         b.HasKey(x => x.Id);
 
-        b.Property(x => x.CurrencyCode).HasMaxLength(3).IsFixedLength().IsRequired();
+        // 12 and variable, not char(3): since profile v4 this column carries
+        // instrument codes as well as currencies — asset-level COT stores the
+        // COMEX gold contract under "XAUUSD". Genuine currency columns
+        // (exposures, policies) stay char(3); this one stopped being one.
+        b.Property(x => x.CurrencyCode).HasMaxLength(12).IsRequired();
         b.Property(x => x.Actual).HasPrecision(18, 6);
         b.Property(x => x.Forecast).HasPrecision(18, 6);
         b.Property(x => x.Previous).HasPrecision(18, 6);
@@ -30,6 +34,26 @@ public class IndicatorReleaseConfiguration : IEntityTypeConfiguration<IndicatorR
         // The engine's hot path: latest release per currency.
         b.HasIndex(x => new { x.CurrencyCode, x.ReleasedAt })
             .IsDescending(false, true);
+    }
+}
+
+public class CotReportConfiguration : IEntityTypeConfiguration<CotReport>
+{
+    public void Configure(EntityTypeBuilder<CotReport> b)
+    {
+        b.ToTable("cot_reports");
+        b.HasKey(x => x.Id);
+
+        // Same width and reasoning as indicator_releases.currency_code: this
+        // column carries "XAUUSD" and "NASDAQ" alongside the eight currencies.
+        b.Property(x => x.Code).HasMaxLength(12).IsRequired();
+        b.Property(x => x.SourceRef).HasMaxLength(200);
+
+        // No revision component, unlike releases: the CFTC restates a week by
+        // republishing it under the same as-of date, so a restatement must
+        // overwrite rather than accumulate — two rows for one Tuesday would
+        // silently double the week in every delta the table computes.
+        b.HasIndex(x => new { x.Code, x.ReportDate }).IsUnique();
     }
 }
 

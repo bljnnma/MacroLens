@@ -17,13 +17,24 @@ export type Bias = 'bullish' | 'neutral' | 'bearish';
 
 export type Market = 'forex' | 'metals' | 'dollarIndex' | 'indices';
 
+/**
+ * How the setup ranking is ordered before `limit` truncates it. Mirrors the
+ * backend's SetupSort.
+ *
+ * `score` is the league table. `conviction` orders by distance from the neutral
+ * line, so a strong bearish reading is not stacked at the bottom of the list
+ * where a limit cuts it away.
+ */
+export type SetupSort = 'score' | 'conviction';
+
 export type FactorCategory =
   | 'policy'
   | 'inflation'
   | 'growth'
   | 'labour'
   | 'sentiment'
-  | 'positioning';
+  | 'positioning'
+  | 'technical';
 
 /** Factors are either defined per-currency, or USD-only (series derived). */
 export type FactorScope = 'currency' | 'usd';

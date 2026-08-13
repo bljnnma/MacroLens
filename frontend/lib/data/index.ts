@@ -5,11 +5,18 @@ import type { Locale, Market } from '@/lib/mock/types';
 import type {
   AssetDetailView,
   CalendarEventView,
+  CotBoardView,
+  CotDetailView,
+  SeasonalityListView,
+  SeasonalityView,
+  TrendBoardView,
+  TrendDetailView,
   HeatmapView,
   IndicatorView,
   MarketSnapshotView,
   MetaView,
   ScoreHistoryView,
+  SetupSort,
   TopSetupView,
 } from './types';
 
@@ -28,9 +35,12 @@ export * from './types';
 export async function fetchTopSetups(
   locale: Locale,
   limit = 8,
-  market?: Market
+  market?: Market,
+  sort: SetupSort = 'score'
 ): Promise<TopSetupView[]> {
-  return USE_API ? api.apiTopSetups(locale, limit, market) : mock.mockTopSetups(locale, limit, market);
+  return USE_API
+    ? api.apiTopSetups(locale, limit, market, sort)
+    : mock.mockTopSetups(locale, limit, market, sort);
 }
 
 export async function fetchRankedAssets(locale: Locale): Promise<TopSetupView[]> {
@@ -39,6 +49,36 @@ export async function fetchRankedAssets(locale: Locale): Promise<TopSetupView[]>
 
 export async function fetchMeta(locale: Locale): Promise<MetaView> {
   return USE_API ? api.apiMeta(locale) : mock.mockMeta();
+}
+
+export async function fetchCot(locale: Locale): Promise<CotBoardView> {
+  return USE_API ? api.apiCot(locale) : mock.mockCot();
+}
+
+export async function fetchCotDetail(locale: Locale, code: string): Promise<CotDetailView | null> {
+  return USE_API ? api.apiCotDetail(locale, code) : mock.mockCotDetail(code);
+}
+
+export async function fetchSeasonality(locale: Locale): Promise<SeasonalityListView> {
+  return USE_API ? api.apiSeasonality(locale) : mock.mockSeasonality();
+}
+
+export async function fetchSeasonalityDetail(
+  locale: Locale,
+  symbol: string
+): Promise<SeasonalityView | null> {
+  return USE_API ? api.apiSeasonalityDetail(locale, symbol) : mock.mockSeasonalityDetail(symbol);
+}
+
+export async function fetchTrend(locale: Locale): Promise<TrendBoardView> {
+  return USE_API ? api.apiTrend(locale) : mock.mockTrend();
+}
+
+export async function fetchTrendDetail(
+  locale: Locale,
+  symbol: string
+): Promise<TrendDetailView | null> {
+  return USE_API ? api.apiTrendDetail(locale, symbol) : mock.mockTrendDetail(symbol);
 }
 
 export async function fetchHeatmap(

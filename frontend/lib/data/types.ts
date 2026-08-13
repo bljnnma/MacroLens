@@ -1,5 +1,9 @@
 import type { Bias, FactorCategory, Importance, Market } from '@/lib/mock/types';
 
+// Re-exported so pages and the data layer share one name for it; the union is
+// declared alongside Market because the mock engine has to honour it too.
+export type { SetupSort } from '@/lib/mock/types';
+
 /**
  * View types: every string is ALREADY localized.
  *
@@ -48,6 +52,134 @@ export interface HeatmapRowView {
   score: number;
   bias: Bias;
   cells: HeatmapCellView[];
+}
+
+export interface CotPointView {
+  /** ISO date of the report's as-of Tuesday. */
+  period: string;
+  net: number;
+}
+
+export interface CotCurrencyView {
+  currency: string;
+  /** Net non-commercial contracts, thousands. NOT comparable across currencies. */
+  net: number;
+  weeklyChange: number | null;
+  /** Rank within this currency's own 3-year window, 0–100. Comparable. */
+  percentile: number;
+  /** Same −2…+2 bands the heatmap uses, or null below a year of reports. */
+  normalized: number | null;
+  isExtreme: boolean;
+  reportDate: string;
+  history: CotPointView[];
+}
+
+export interface CotBoardView {
+  reportDate: string | null;
+  currencies: CotCurrencyView[];
+}
+
+export interface SeasonalMonthView {
+  month: number;
+  /** Mean monthly return over the whole history, percent. */
+  allAverage: number;
+  allPositive: number;
+  allCount: number;
+  /** Trailing ten occurrences. Null below the minimum sample. */
+  recentAverage: number | null;
+  recentPositive: number | null;
+  recentCount: number | null;
+  allStdDev: number;
+  thisYear: number | null;
+}
+
+export interface SeasonalityView {
+  symbol: string;
+  year: number;
+  sampleMonths: number;
+  firstYear: number;
+  source: string | null;
+  months: SeasonalMonthView[];
+}
+
+export interface SeasonalitySummaryView {
+  symbol: string;
+  sampleMonths: number;
+  /** Months whose direction held in ≥70% of years across the full history. */
+  reliableMonths: number;
+}
+
+export interface SeasonalityListView {
+  assets: SeasonalitySummaryView[];
+}
+
+export interface TrendPointView {
+  date: string;
+  close: number;
+  sma3: number | null;
+  sma14: number | null;
+}
+
+export interface TrendAssetView {
+  symbol: string;
+  close: number;
+  asOf: string;
+  /** Same −2…+2 the heatmap TREND cell shows — same normalizer. */
+  score: number | null;
+  sma3: number;
+  sma14: number;
+  /** Which series produced the closes, e.g. "GLD · alphaVantage". */
+  source: string | null;
+  history: TrendPointView[];
+}
+
+export interface TrendBoardView {
+  asOf: string | null;
+  assets: TrendAssetView[];
+}
+
+export interface TrendDetailView {
+  symbol: string;
+  close: number;
+  dailyChange: number | null;
+  asOf: string;
+  score: number | null;
+  sma3: number;
+  sma14: number;
+  source: string | null;
+  history: TrendPointView[];
+}
+
+export interface CotWeekView {
+  reportDate: string;
+  /** Non-commercial open longs, in CONTRACTS — not thousands. */
+  long: number;
+  short: number;
+  /** Longs minus shorts, in contracts. */
+  net: number;
+  /** Longs as a percentage of the two speculative legs, or null if neither is open. */
+  longShare: number | null;
+  shortShare: number | null;
+  longChange: number | null;
+  shortChange: number | null;
+  /** Week-on-week move in the long share, in percentage points. */
+  longShareChange: number | null;
+}
+
+export interface CotDetailView {
+  code: string;
+  net: number;
+  weeklyChange: number | null;
+  percentile: number;
+  normalized: number | null;
+  isExtreme: boolean;
+  reportDate: string;
+  windowHigh: CotPointView;
+  windowLow: CotPointView;
+  /** Up to five years of weekly points, oldest first — the scoring window. */
+  history: CotPointView[];
+  /** The same weeks with both legs intact. Empty until the leg sync has run. */
+  weeks: CotWeekView[];
 }
 
 export interface HeatmapView {
