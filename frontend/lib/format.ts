@@ -155,3 +155,24 @@ export function countdown(iso: string, now: Date): { hours: number; minutes: num
     minutes: Math.floor((diff % 3_600_000) / 60_000),
   };
 }
+
+/**
+ * Decimals for an instrument price, from its magnitude alone.
+ *
+ * One rule in one place because there were three and they disagreed: the trend
+ * board used `>=1000 ? 0 : >=100 ? 2 : 4`, the backend's TREND label used
+ * `>=100 ? 0 : 4` while its comment claimed the two matched, and neither had a
+ * band for an instrument priced in tens. Adding silver (an ETF near $62) made
+ * that gap visible as "62.7200", and USDJPY had been quietly printing "152"
+ * with the pip rounded away the whole time.
+ *
+ *   >= 1000  index levels           29722
+ *   >= 10    metals, JPY crosses    404.92 · 152.40 · 62.72
+ *   < 10     everything else        1.0865
+ */
+export function priceDecimals(price: number): number {
+  const size = Math.abs(price);
+  if (size >= 1000) return 0;
+  if (size >= 10) return 2;
+  return 4;
+}

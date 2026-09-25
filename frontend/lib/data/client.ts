@@ -110,3 +110,38 @@ export async function apiGetPrivate<T>(path: string, options: PrivateApiOptions)
   ensureOk(response, path);
   return (await response.json()) as T;
 }
+
+/**
+ * An authenticated write. Same rules as {@link apiGetPrivate}: the token comes
+ * from the httpOnly cookie and never reaches the browser, and nothing is cached
+ * because a POST has no cacheable meaning.
+ *
+ * Callable only from Server Actions and route handlers — a Server Component may
+ * not perform side effects.
+ */
+export async function apiPostPrivate<T>(path: string, options: PrivateApiOptions): Promise<T> {
+  const token = await getAccessToken();
+  if (!token) {
+    throw new ApiError(401, path, `POST ${path} requires a signed-in user.`);
+  }
+
+  const response = await fetch(buildUrl(path, options.locale, options.query), {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Accept-Language': options.locale,
+      Authorization: `Bearer ${token}`,
+    },
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      path,
+      `POST ${path} failed with ${response.status} ${response.statusText}`
+    );
+  }
+
+  return (await response.json()) as T;
+}

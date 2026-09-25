@@ -7,7 +7,62 @@ using Scorecard.Api.Shared;
 
 namespace Scorecard.Api.Features.Heatmap;
 
-public sealed record HeatmapFactor(string Code, string Name, string ShortName, int DisplayOrder);
+public sealed record HeatmapFactor(
+    string Code,
+    string Name,
+    string ShortName,
+    int DisplayOrder,
+    /// <summary>
+    /// The column group. Factors arrive sorted so a category's columns are
+    /// CONTIGUOUS — the client spans a header over each run and would draw a
+    /// broken header if the server interleaved them.
+    /// </summary>
+    FactorCategory Category);
+
+/// <summary>
+/// Column grouping for the heatmap, defined here and nowhere else.
+/// </summary>
+public static class HeatmapGroups
+{
+    /// <summary>
+    /// Deliberately NOT <c>DisplayOrder</c>. That orders factors for a flat
+    /// list and interleaves categories — RATE and YIELD are both policy but sit
+    /// at positions 1 and 8, GDP/PMI/RETAIL have LABOUR between them. A grouped
+    /// header needs each category's columns adjacent, so the sort is
+    /// (group, DisplayOrder) and DisplayOrder keeps deciding order inside a group.
+    ///
+    /// The sequence reads outside-in: what price and speculators are doing now,
+    /// then the releases that explain it, then policy — which is where the macro
+    /// story lands rather than where it starts.
+    /// </summary>
+    public static readonly IReadOnlyList<FactorCategory> Order =
+    [
+        FactorCategory.Technical,
+        FactorCategory.Positioning,
+        FactorCategory.Growth,
+        FactorCategory.Inflation,
+        FactorCategory.Labour,
+        FactorCategory.Policy,
+        FactorCategory.Sentiment
+    ];
+
+    /// <summary>
+    /// An unlisted category sorts last rather than throwing: a new factor
+    /// category should appear in an unstyled trailing group, not take the
+    /// heatmap down.
+    /// </summary>
+    public static int Rank(FactorCategory category)
+    {
+        var index = Order.ToList().IndexOf(category);
+        return index < 0 ? Order.Count : index;
+    }
+
+    public static List<Factor> Arrange(IEnumerable<Factor> factors) =>
+        factors
+            .OrderBy(f => Rank(f.Category))
+            .ThenBy(f => f.DisplayOrder)
+            .ToList();
+}
 
 public sealed record HeatmapCell(
     string FactorCode,
@@ -54,8 +109,8 @@ public sealed class GetHeatmapHandler(AppDbContext db, LatestScoresQuery query, 
 
         var scored = scoredCodes.ToHashSet(StringComparer.Ordinal);
 
-        var factors = await db.Factors.AsNoTracking().OrderBy(f => f.DisplayOrder).ToListAsync(ct);
-        factors = factors.Where(f => scored.Contains(f.Code)).ToList();
+        var factors = await db.Factors.AsNoTracking().ToListAsync(ct);
+        factors = HeatmapGroups.Arrange(factors.Where(f => scored.Contains(f.Code)));
 
         var scores = await query.LatestAsync(ct);
 
@@ -94,7 +149,8 @@ public sealed class GetHeatmapHandler(AppDbContext db, LatestScoresQuery query, 
 
         return new HeatmapResponse(
             factors.Select(f => new HeatmapFactor(
-                f.Code, f.Name.For(locale.Locale), f.ShortName.For(locale.Locale), f.DisplayOrder)).ToList(),
+                f.Code, f.Name.For(locale.Locale), f.ShortName.For(locale.Locale),
+                f.DisplayOrder, f.Category)).ToList(),
             rows);
     }
 }

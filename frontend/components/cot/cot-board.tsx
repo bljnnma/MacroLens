@@ -11,7 +11,7 @@ const FLAG: Record<string, string> = {
   AUD: '🇦🇺', CHF: '🇨🇭', CAD: '🇨🇦', NZD: '🇳🇿',
   // Asset-level contracts: the board mixes currencies and instruments on
   // purpose, exactly as the CFTC report itself does.
-  XAUUSD: '🥇', NASDAQ: '📈',
+  XAUUSD: '🥇', XAGUSD: '🥈', NASDAQ: '📈', SPX: '📊',
 };
 
 export interface CotRow extends CotCurrencyView {

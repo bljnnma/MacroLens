@@ -55,9 +55,23 @@ public enum IndicatorUnit : short
 {
     Percent = 1,
     PercentagePoints = 2,
+    /// <summary>
+    /// Thousands of something that can be NEGATIVE — net positioning, a change
+    /// in payrolls. Printed with an explicit sign, because the sign is the
+    /// reading.
+    /// </summary>
     Thousands = 3,
+
     Index = 4,
-    Absolute = 5
+    Absolute = 5,
+
+    /// <summary>
+    /// Thousands of something that is counted, never signed — people who filed
+    /// a claim. Printed WITHOUT a leading plus: "+199K" beside a level reads as
+    /// "claims rose by 199 thousand", which is a different and much worse
+    /// statement than the one the data makes.
+    /// </summary>
+    ThousandsCount = 6
 }
 
 public enum SeriesFrequency : short
@@ -107,7 +121,19 @@ public enum SeriesTransform : short
     /// are built from the ECB's euro-quoted reference rates:
     /// USDJPY = (JPY per EUR) / (USD per EUR).
     /// </summary>
-    Ratio = 7
+    Ratio = 7,
+
+    /// <summary>
+    /// Level divided by 1,000 — a unit conversion, not a derivation.
+    ///
+    /// Providers publish counts in whatever unit their agency uses, and the
+    /// indicator declares the unit its bands and labels are written in. FRED's
+    /// initial claims ship as PEOPLE (199,000); the factor's bands are in
+    /// thousands, and without this the label read "199000K" and the level
+    /// component ranked a series three orders of magnitude from its own
+    /// thresholds.
+    /// </summary>
+    Thousands = 8
 }
 
 /// <summary>Provenance for every imported value — see architecture.md §5.</summary>

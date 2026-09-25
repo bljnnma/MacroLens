@@ -12,7 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 import { cn } from '@/lib/utils';
-import { formatAxisDate } from '@/lib/format';
+import { formatAxisDate, priceDecimals } from '@/lib/format';
 import type { TrendPointView } from '@/lib/data/types';
 import type { Locale } from '@/lib/mock/types';
 
@@ -32,7 +32,9 @@ export function TrendDetailChart({ history }: { history: TrendPointView[] }) {
 
   const visible = useMemo(() => history.slice(-DAYS[range]), [history, range]);
 
-  const precision = (history.at(-1)?.close ?? 1) >= 100 ? 0 : 4;
+  // Shared with the board, the detail header and the API label. The axis had
+  // its own two-band rule and printed silver as "49.0000".
+  const precision = priceDecimals(history.at(-1)?.close ?? 1);
 
   const formatDate = (iso: string) =>
     formatAxisDate(iso, locale as Locale, range === '1y' ? 'month' : 'day');
@@ -96,7 +98,7 @@ export function TrendDetailChart({ history }: { history: TrendPointView[] }) {
               }}
               labelFormatter={(iso) => formatDate(String(iso))}
               formatter={(value, name) => [
-                Number(value).toFixed(precision === 0 ? 0 : 4),
+                Number(value).toFixed(precision),
                 name === 'close' ? t('close') : name === 'sma3' ? t('sma3') : t('sma14'),
               ]}
             />

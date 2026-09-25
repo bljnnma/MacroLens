@@ -210,6 +210,17 @@ public sealed class RetailSalesContributor : ReleaseContributor
     public override string FactorCode => FactorCodes.Retail;
 }
 
+/// <summary>
+/// US initial jobless claims. No override needed: the factor's UsdScoped scope
+/// makes the base class read the USD leg only and apply the asset's own dollar
+/// direction, and the indicator's CurrencyDirection (-1) does the inversion, so
+/// falling claims read as dollar strength.
+/// </summary>
+public sealed class JoblessClaimsContributor : ReleaseContributor
+{
+    public override string FactorCode => FactorCodes.Claims;
+}
+
 public sealed class PositioningContributor : ReleaseContributor
 {
     public override string FactorCode => FactorCodes.Cot;
@@ -280,11 +291,16 @@ public sealed class TrendContributor : FactorContributorBase
         var aligned = Math.Abs(score.Value) == 2;
         var rising = score.Value > 0;
 
-        // Pair quotes need four decimals, an index level none — the magnitude
-        // decides, the same rule the frontend's priceDigits applies.
-        var printed = close >= 100m
-            ? close.ToString("0", System.Globalization.CultureInfo.InvariantCulture)
-            : close.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture);
+        // Three bands, mirroring the frontend's priceDecimals. The previous two
+        // (">= 100 then none, otherwise four") left no room for an instrument
+        // priced in tens: silver's ETF printed "62.7200", and USDJPY printed
+        // "152" with the pip rounded away.
+        var printed = close switch
+        {
+            >= 1000m => close.ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+            >= 10m => close.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
+            _ => close.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
+        };
 
         var mn = $"{printed} · 3х {(rising ? ">" : "<")} 14х SMA" +
                  (aligned ? ", налалт нийцтэй" : ", налалт зөрсөн");
@@ -314,6 +330,16 @@ public static class FactorCodes
     public const string Nfp = "NFP";
 
     public const string Labour = "LABOUR";
+
+    /// <summary>
+    /// US initial jobless claims. Separate from <see cref="Labour"/> rather than
+    /// a second indicator under it: LABOUR is the harmonised unemployment RATE,
+    /// defined for all eight currencies and scored as a differential, while this
+    /// exists only for the United States. The loader picks ONE release per
+    /// (factor, currency), so filing claims under LABOUR would have made the two
+    /// compete for the USD slot — a coin flip between a rate and a headcount.
+    /// </summary>
+    public const string Claims = "CLAIMS";
     public const string Retail = "RETAIL";
     public const string Dxy = "DXY";
     public const string Yield = "YIELD";

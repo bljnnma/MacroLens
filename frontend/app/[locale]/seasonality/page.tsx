@@ -7,8 +7,8 @@ import { cn } from '@/lib/utils';
 
 const FLAG: Record<string, string> = {
   EURUSD: '🇪🇺', GBPUSD: '🇬🇧', USDJPY: '🇯🇵', AUDUSD: '🇦🇺',
-  NZDUSD: '🇳🇿', USDCAD: '🇨🇦', USDCHF: '🇨🇭', NASDAQ: '📈',
-  XAUUSD: '🥇', DXY: '💵',
+  NZDUSD: '🇳🇿', USDCAD: '🇨🇦', USDCHF: '🇨🇭', NASDAQ: '📈', SPX: '📊',
+  XAUUSD: '🥇', XAGUSD: '🥈', DXY: '💵',
 };
 
 export default async function SeasonalityPage({

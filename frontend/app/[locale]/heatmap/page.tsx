@@ -26,6 +26,7 @@ export default async function HeatmapPage({ params }: { params: Promise<{ locale
             code: f.code,
             label: f.shortName,
             name: f.name,
+            category: f.category,
           }))}
           rows={heatmap.rows.map((r) => ({
             symbol: r.symbol,

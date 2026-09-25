@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from '@/i18n/routing';
 import { fetchTrendDetail } from '@/lib/data';
-import { formatDateInZone } from '@/lib/format';
+import { formatDateInZone , priceDecimals } from '@/lib/format';
 import type { Locale } from '@/lib/mock/types';
 import { cn } from '@/lib/utils';
 import { ScoreBadge } from '@/components/trend/trend-board';
@@ -10,7 +10,7 @@ import { TrendDetailChart } from '@/components/trend/trend-detail-chart';
 
 const FLAG: Record<string, string> = {
   EURUSD: '🇪🇺', GBPUSD: '🇬🇧', USDJPY: '🇯🇵', AUDUSD: '🇦🇺',
-  NZDUSD: '🇳🇿', USDCAD: '🇨🇦', USDCHF: '🇨🇭', NASDAQ: '📈', XAUUSD: '🥇',
+  NZDUSD: '🇳🇿', USDCAD: '🇨🇦', USDCHF: '🇨🇭', NASDAQ: '📈', SPX: '📊', XAUUSD: '🥇', XAGUSD: '🥈',
 };
 
 export default async function TrendDetailPage({
@@ -36,7 +36,7 @@ export default async function TrendDetailPage({
     );
   }
 
-  const digits = detail.close >= 100 ? (detail.close >= 1000 ? 0 : 2) : 4;
+  const digits = priceDecimals(detail.close);
 
   return (
     <div className="space-y-8">

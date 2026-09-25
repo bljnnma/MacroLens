@@ -10,7 +10,7 @@ public static partial class SeedData
     /// editing <see cref="Profiles"/> ships a new profile through reconciliation;
     /// the previous version is deactivated, never edited (rule R3).
     /// </summary>
-    public const int ProfileVersion = 6;
+    public const int ProfileVersion = 7;
 
     /// <summary>
     /// Profile v4 — COT on every market.
@@ -42,6 +42,41 @@ public static partial class SeedData
     /// With RATE and CPI both weighted it is a linear combination of the two and
     /// adds no independent information to the aggregate — it would only count
     /// inflation twice with opposite signs. It is surfaced as context instead.
+    ///
+    /// <para><b>v7 (2026-08-14) — GDP returns, CLAIMS arrives.</b></para>
+    ///
+    /// <b>GDP.</b> Two reasons kept it retired; one is now false and the other
+    /// was never disqualifying.
+    /// <list type="bullet">
+    /// <item>"Never sourced beyond USD" — fixed. The OECD's quarterly national
+    /// accounts carry all seven others under one dataflow, probed live and
+    /// cross-checked against Eurostat for the euro area.</item>
+    /// <item>"Quarterly, so it can never reach the 12 readings the level
+    /// component needs inside the load window" — this was true of a 500-day
+    /// window. The history lookback is 1825 days, which is 20 quarters, so the
+    /// level component engages with eight to spare. The stale comment is
+    /// corrected rather than deleted because it is the reason the factor sat out
+    /// four versions.</item>
+    /// </list>
+    /// What remains true is that GDP is three months old by construction, which
+    /// is why its weight (8) is junior to every monthly factor. It is the slowest
+    /// input in the model and is priced accordingly.
+    ///
+    /// <b>CLAIMS.</b> The mirror case: the FASTEST input, weekly, and the only
+    /// factor that can move between two monthly prints. UsdScoped, because
+    /// initial claims exist for the United States alone — there is no
+    /// differential to form, and pretending otherwise would score a pair off one
+    /// leg. Weight is small (3-5) for a reason that is not staleness: it is a
+    /// noisy series, and it partly restates what LABOUR already says. It earns
+    /// its place by being early, not by being independent.
+    ///
+    /// PMI and RETAIL stay retired. PMI because ISM and S&amp;P Global are
+    /// licensed and no free equivalent covers the other seven; RETAIL because the
+    /// OECD's turnover series is missing Australia outright, and a differential
+    /// with a hole in it is worse than no factor.
+    ///
+    /// Every weight below still sums to exactly 100 per market; the additions
+    /// came proportionally out of the incumbents without reordering any of them.
     /// </summary>
     public static List<ScoringProfile> Profiles(DateTimeOffset asOf) =>
     [
@@ -51,9 +86,9 @@ public static partial class SeedData
         // because that disagreement is exactly the setup this product exists to
         // surface.
         P(Market.Forex, "Forex Core", asOf,
-            (FactorCodes.Rate, 27m, 1), (FactorCodes.Cpi, 20m, 1), (FactorCodes.Labour, 17m, 1),
-            (FactorCodes.Trend, 12m, 1), (FactorCodes.Cot, 9m, 1), (FactorCodes.Dxy, 8m, 1),
-            (FactorCodes.Yield, 7m, 1)),
+            (FactorCodes.Rate, 25m, 1), (FactorCodes.Cpi, 18m, 1), (FactorCodes.Labour, 15m, 1),
+            (FactorCodes.Trend, 11m, 1), (FactorCodes.Gdp, 8m, 1), (FactorCodes.Cot, 8m, 1),
+            (FactorCodes.Dxy, 7m, 1), (FactorCodes.Yield, 5m, 1), (FactorCodes.Claims, 3m, 1)),
 
         // Gold has no labour row, as in v1: it is not scored against another
         // economy, so a domestic employment reading has no counterpart. COT
@@ -64,17 +99,23 @@ public static partial class SeedData
         // production the factor reads "unavailable" (coverage 0.90) until
         // fourteen closes have banked — an honest gap that closes by itself,
         // like NZD labour's.
+        // No GDP row: gold is not scored against another economy, so there is no
+        // growth differential — the same reason it carries no LABOUR. CLAIMS is
+        // different and does belong: it is USD-scoped, and gold's entire
+        // macro story runs through the dollar.
         P(Market.Metals, "Metals Core", asOf,
-            (FactorCodes.Yield, 24m, 1), (FactorCodes.Dxy, 24m, 1), (FactorCodes.Rate, 22m, 1),
-            (FactorCodes.Cpi, 11m, 1), (FactorCodes.Cot, 9m, 1), (FactorCodes.Trend, 10m, 1)),
+            (FactorCodes.Yield, 23m, 1), (FactorCodes.Dxy, 23m, 1), (FactorCodes.Rate, 21m, 1),
+            (FactorCodes.Cpi, 10m, 1), (FactorCodes.Cot, 9m, 1), (FactorCodes.Trend, 9m, 1),
+            (FactorCodes.Claims, 5m, 1)),
 
         // No DXY row: scoring the dollar index by the dollar index is circular.
         // COT is NOT circular here, and is in fact at its cleanest: the ICE
         // dollar index contract is speculators' direct bet on this exact asset,
         // with no differential to dilute it.
         P(Market.DollarIndex, "Dollar Index Core", asOf,
-            (FactorCodes.Rate, 36m, 1), (FactorCodes.Cpi, 23m, 1), (FactorCodes.Labour, 21m, 1),
-            (FactorCodes.Cot, 10m, 1), (FactorCodes.Yield, 10m, 1)),
+            (FactorCodes.Rate, 32m, 1), (FactorCodes.Cpi, 20m, 1), (FactorCodes.Labour, 18m, 1),
+            (FactorCodes.Cot, 8m, 1), (FactorCodes.Yield, 9m, 1), (FactorCodes.Gdp, 8m, 1),
+            (FactorCodes.Claims, 5m, 1)),
 
         // Polarity earns its keep here: tighter policy and higher real yields are
         // bearish for equities, which no pure currency mapping can express.
@@ -85,10 +126,16 @@ public static partial class SeedData
         // Metals and DollarIndex carry no TREND row — FRED's LBMA gold series
         // were withdrawn and the Fed broad index ships weekly; a trend factor
         // that is structurally a week old would whipsaw on stale data.
+        // GDP polarity +1: growth supports earnings, unlike rates and inflation.
+        // CLAIMS +1 as well, and the double inversion is worth stating — the
+        // indicator's own CurrencyDirection (-1) already turns falling claims
+        // into a positive reading, so a -1 here would say "a strong US labour
+        // market is bearish for US equities", which is a Fed-reaction argument
+        // this model does not make anywhere else.
         P(Market.Indices, "Index Core", asOf,
-            (FactorCodes.Yield, 28m, -1), (FactorCodes.Rate, 27m, -1), (FactorCodes.Cpi, 12m, -1),
-            (FactorCodes.Labour, 7m, 1), (FactorCodes.Dxy, 5m, -1), (FactorCodes.Cot, 9m, 1),
-            (FactorCodes.Trend, 12m, 1))
+            (FactorCodes.Yield, 26m, -1), (FactorCodes.Rate, 25m, -1), (FactorCodes.Cpi, 11m, -1),
+            (FactorCodes.Labour, 6m, 1), (FactorCodes.Dxy, 4m, -1), (FactorCodes.Cot, 8m, 1),
+            (FactorCodes.Trend, 11m, 1), (FactorCodes.Gdp, 6m, 1), (FactorCodes.Claims, 3m, 1))
     ];
 
     private static ScoringProfile P(Market market, string name, DateTimeOffset asOf,
@@ -141,14 +188,25 @@ public static partial class SeedData
             ("AUD", 2.5m, 2.7m, 2.8m), ("CHF", 0.4m, 0.6m, 0.7m),
             ("CAD", 1.9m, 1.9m, 2.0m), ("NZD", null, 2.2m, 2.3m)
         ]),
-        // Nothing has printed this quarter — this is the coverage story.
+        // Printed as of profile v7, which scores GDP again. The figures are the
+        // magnitudes the real OECD dataflow returns — quarter-on-quarter percent
+        // in tenths, not the annualised rates US commentary quotes.
+        //
+        // NZD stays unprinted on purpose: it is this fixture's designated
+        // partial-coverage currency, and a gap that only ever appears in CPI
+        // would stop testing what happens when a SECOND factor goes missing on
+        // the same currency.
         ("GDP_QOQ",
         [
-            ("USD", null, 2.1m, 2.4m), ("EUR", null, 0.3m, 0.4m),
-            ("GBP", null, 0.2m, 0.3m), ("JPY", null, 0.2m, 0.1m),
-            ("AUD", null, 0.5m, 0.6m), ("CHF", null, 0.3m, 0.3m),
-            ("CAD", null, 0.4m, 0.5m), ("NZD", null, 0.2m, 0.2m)
+            ("USD", 0.4m, 0.3m, 0.2m), ("EUR", 0.4m, 0.3m, 0.0m),
+            ("GBP", 0.6m, 0.4m, 0.3m), ("JPY", 0.5m, 0.3m, 0.1m),
+            ("AUD", 0.3m, 0.4m, 0.5m), ("CHF", 0.7m, 0.4m, 0.3m),
+            ("CAD", 0.8m, 0.5m, 0.4m), ("NZD", null, 0.2m, 0.2m)
         ]),
+        // USD only — the factor is UsdScoped and no other country publishes it.
+        // 199 falling from 205 thousand: a tightening labour market, which the
+        // indicator's CurrencyDirection (-1) turns into dollar strength.
+        ("JOBLESS_CLAIMS", [("USD", 199m, null, 205m)]),
         ("PMI_MFG",
         [
             ("USD", 46.8m, 49.0m, 48.6m), ("EUR", 51.8m, 50.9m, 50.4m),
@@ -187,7 +245,12 @@ public static partial class SeedData
             ("CAD", -22.4m, null, -19.8m), ("NZD", -1.2m, null, 0.6m),
             // Asset-level contracts, keyed by symbol rather than currency:
             // gold via COMEX, Nasdaq via the CME mini.
-            ("XAUUSD", 186.3m, null, 171.8m), ("NASDAQ", -14.6m, null, -8.9m)
+            ("XAUUSD", 186.3m, null, 171.8m), ("NASDAQ", -14.6m, null, -8.9m),
+            // Silver is a fraction of gold's contract count — the normalizer
+            // ranks each market against its OWN history, so the scales never
+            // meet and do not need to.
+            ("XAGUSD", 23.6m, null, 19.4m),
+            ("SPX", -15.7m, null, -11.2m)
         ]),
         // Daily closes for the trend factor, keyed by symbol. The stated
         // actual/previous fix the newest two closes; the generated scatter
@@ -198,7 +261,12 @@ public static partial class SeedData
             ("USDJPY", 152.40m, null, 151.80m), ("AUDUSD", 0.6588m, null, 0.6601m),
             ("NZDUSD", 0.5879m, null, 0.5866m), ("USDCAD", 1.3684m, null, 1.3702m),
             ("USDCHF", 0.8081m, null, 0.8069m), ("NASDAQ", 29722m, null, 29510m),
-            ("XAUUSD", 2412.5m, null, 2398.2m)
+            ("XAUUSD", 2412.5m, null, 2398.2m),
+            // Rising, unlike gold: the fixture stages the two metals pulling
+            // apart so a shared Metals profile cannot be mistaken for a shared
+            // score.
+            ("XAGUSD", 28.44m, null, 28.10m),
+            ("SPX", 5180m, null, 5164m)
         ])
     ];
 

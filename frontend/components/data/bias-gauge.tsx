@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 import { formatScore } from '@/lib/format';
-import { BiasBadge } from './badges';
-import type { Bias } from '@/lib/mock/types';
+import { TIER_TEXT, tierFromScore, type ScoreTier } from '@/lib/score';
+import { TierBadge } from './badges';
 
 const CX = 100;
 const CY = 102;
@@ -24,36 +24,34 @@ function arc(from: number, to: number, radius = R) {
   return `M ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${radius} ${radius} 0 0 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
 }
 
-const ZONES: { bias: Bias; from: number; to: number; on: string; off: string }[] = [
-  { bias: 'bearish', from: 0, to: 35, on: 'stroke-neg', off: 'stroke-neg/15' },
-  { bias: 'neutral', from: 35, to: 65, on: 'stroke-neu', off: 'stroke-neu/25' },
-  { bias: 'bullish', from: 65, to: 100, on: 'stroke-pos', off: 'stroke-pos/15' },
+// Five zones on the calibration bands (§6.19), lean zones at half intensity so
+// the arc itself reads "how strong a claim", not just "which side".
+const ZONES: { tier: ScoreTier; from: number; to: number; on: string; off: string }[] = [
+  { tier: 'strongBearish', from: 0, to: 35, on: 'stroke-neg', off: 'stroke-neg/15' },
+  { tier: 'leanBearish', from: 35, to: 45, on: 'stroke-neg/50', off: 'stroke-neg/10' },
+  { tier: 'directionless', from: 45, to: 55, on: 'stroke-neu', off: 'stroke-neu/25' },
+  { tier: 'leanBullish', from: 55, to: 65, on: 'stroke-pos/50', off: 'stroke-pos/10' },
+  { tier: 'strongBullish', from: 65, to: 100, on: 'stroke-pos', off: 'stroke-pos/15' },
 ];
 
-const SCORE_TONE: Record<Bias, string> = {
-  bullish: 'text-pos',
-  bearish: 'text-neg',
-  neutral: 'text-fg',
-};
-
 /**
- * A speedometer, not a progress dial: the needle reads against the same 0/35/65/100
- * thresholds the engine uses, and only the zone the score actually falls in is lit.
- * So the gauge shows both where the asset sits and how far it is from flipping bias.
+ * A speedometer, not a progress dial: the needle reads against the same
+ * 35/45/55/65 tier boundaries the labels use, and only the zone the score
+ * actually falls in is lit — so the gauge shows both where the asset sits and
+ * how far it is from the next tier.
  */
 export function BiasGauge({
   score,
-  bias,
   size = 'lg',
   showScore = true,
   className,
 }: {
   score: number;
-  bias: Bias;
   size?: 'sm' | 'lg';
   showScore?: boolean;
   className?: string;
 }) {
+  const tier = tierFromScore(score);
   const needle = polar(score, R - 26);
   const width = size === 'lg' ? 'max-w-[220px]' : 'max-w-[132px]';
 
@@ -67,18 +65,18 @@ export function BiasGauge({
       >
         {ZONES.map((z) => (
           <path
-            key={z.bias}
+            key={z.tier}
             d={arc(z.from, z.to)}
             fill="none"
             strokeWidth={STROKE}
             strokeLinecap="butt"
-            className={z.bias === bias ? z.on : z.off}
+            className={z.tier === tier ? z.on : z.off}
           />
         ))}
 
-        {/* Ticks sit outside the band so they mark the bias boundaries
+        {/* Ticks sit outside the band so they mark the tier boundaries
             without cutting through the colour. */}
-        {[35, 65].map((t) => {
+        {[35, 45, 55, 65].map((t) => {
           const a = polar(t, R + 8);
           const b = polar(t, R + 13);
           return (
@@ -126,7 +124,7 @@ export function BiasGauge({
           data-numeric
           className={cn(
             'mt-1 text-[30px] font-bold leading-none tabular-nums tracking-[-0.03em]',
-            SCORE_TONE[bias]
+            tier === 'directionless' ? 'text-fg' : TIER_TEXT[tier]
           )}
         >
           {formatScore(score)}
@@ -134,7 +132,7 @@ export function BiasGauge({
       )}
 
       <div className="mt-3">
-        <BiasBadge bias={bias} />
+        <TierBadge score={score} />
       </div>
     </div>
   );

@@ -17,19 +17,28 @@ public sealed class SyncSeriesHandler(
     IOptions<FredOptions> options,
     ILogger<SyncSeriesHandler> logger)
 {
-    public async Task<SyncSeriesResponse> HandleAsync(string? code, CancellationToken ct)
+    public Task<SyncSeriesResponse> HandleAsync(string? code, CancellationToken ct) =>
+        HandleAsync(code, from: null, ct);
+
+    /// <summary>
+    /// <paramref name="from"/> overrides the configured history window. The
+    /// scheduler never passes it — two years is right for a live percentile — but
+    /// a backtest needs the full series, and the only alternative was widening
+    /// the global window for every tick forever.
+    /// </summary>
+    public async Task<SyncSeriesResponse> HandleAsync(string? code, DateOnly? from, CancellationToken ct)
     {
         var query = db.MarketSeries.Where(s => s.ProviderSeriesId != null);
         if (!string.IsNullOrWhiteSpace(code))
             query = query.Where(s => s.Code == code);
 
         var series = await query.ToListAsync(ct);
-        var from = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-options.Value.HistoryDays);
+        var start = from ?? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-options.Value.HistoryDays);
         var results = new List<SyncSeriesResult>();
 
         foreach (var s in series)
         {
-            var observations = await fred.GetObservationsAsync(s.ProviderSeriesId!, from, ct);
+            var observations = await fred.GetObservationsAsync(s.ProviderSeriesId!, start, ct);
             if (observations.Count == 0)
             {
                 logger.LogWarning("FRED returned no usable rows for {Code}; leaving existing data alone.", s.Code);

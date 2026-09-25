@@ -14,19 +14,22 @@ internal static class Fixture
 {
     public static readonly DateTimeOffset AsOf = new(2026, 8, 3, 0, 0, 0, TimeSpan.Zero);
 
+    /// <summary>
+    /// Scanned, not listed — the same assembly sweep Program.cs performs.
+    ///
+    /// This was a hand-written list, and adding CLAIMS in profile v7 showed why
+    /// that is a trap: production picked the new contributor up automatically
+    /// while every test kept scoring without it, so the factor read
+    /// "unavailable" in nine assertions and the only symptom was a coverage
+    /// figure a few points below the profile's own weights. A list that must be
+    /// kept in sync by hand tests a different engine than the one that ships.
+    /// </summary>
     public static IEnumerable<IScoreContributor> Contributors() =>
-    [
-        new InterestRateContributor(),
-        new InflationContributor(),
-        new GdpContributor(),
-        new PmiContributor(),
-        new EmploymentContributor(),
-        new RetailSalesContributor(),
-        new PositioningContributor(),
-        new TrendContributor(),
-        new DollarStrengthContributor(),
-        new YieldContributor()
-    ];
+        typeof(FactorContributorBase).Assembly.GetTypes()
+            .Where(t => t is { IsAbstract: false, IsInterface: false }
+                        && typeof(IScoreContributor).IsAssignableFrom(t))
+            .Select(t => (IScoreContributor)Activator.CreateInstance(t)!)
+            .ToList();
 
     public static ScoringDataSet Data(DateTimeOffset? asOf = null)
     {

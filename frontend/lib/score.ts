@@ -81,3 +81,52 @@ export function contributionColor(value: number): string {
 export function coverageDots(coverage: number): number {
   return Math.max(0, Math.min(4, Math.round(coverage * 4)));
 }
+
+/**
+ * Display tiers, derived from the score alone.
+ *
+ * The stored Bias stays three-valued — history is not rewritten (R2) and the
+ * API contract does not move — but three labels hid a measured distinction:
+ * the calibration run (architecture.md §6.19) showed forex scores at 55–65
+ * hitting ~58–60% while 65+ hit 66.7%. A 37.7 labelled "neutral" was reading
+ * as "no claim" when the data says it is a lean. Boundaries sit exactly on the
+ * calibration bands; a boundary score belongs to the directional side.
+ */
+export type ScoreTier =
+  | 'strongBullish'
+  | 'leanBullish'
+  | 'directionless'
+  | 'leanBearish'
+  | 'strongBearish';
+
+export function tierFromScore(score: number): ScoreTier {
+  if (score >= 65) return 'strongBullish';
+  if (score >= 55) return 'leanBullish';
+  if (score > 45) return 'directionless';
+  if (score > 35) return 'leanBearish';
+  return 'strongBearish';
+}
+
+/**
+ * Text stays FULL-strength for the lean tiers. The first draft faded them with
+ * an opacity modifier and the UI audit measured the result: text-neg/70 on the
+ * dark surface came out at 3.03:1 — under WCAG AA — because alpha fades a
+ * colour toward its background by construction. Lean vs strong is carried by
+ * the badge's tint and ring strength, the icon, and the label itself; the text
+ * colour only says which SIDE.
+ */
+export const TIER_TEXT: Record<ScoreTier, string> = {
+  strongBullish: 'text-pos',
+  leanBullish: 'text-pos',
+  directionless: 'text-fg-muted',
+  leanBearish: 'text-neg',
+  strongBearish: 'text-neg',
+};
+
+export const TIER_SURFACE: Record<ScoreTier, string> = {
+  strongBullish: 'bg-pos/10 text-pos ring-1 ring-inset ring-pos/25',
+  leanBullish: 'bg-pos/5 text-pos ring-1 ring-inset ring-pos/15',
+  directionless: 'bg-neu/15 text-fg-muted ring-1 ring-inset ring-line-strong',
+  leanBearish: 'bg-neg/5 text-neg ring-1 ring-inset ring-neg/15',
+  strongBearish: 'bg-neg/10 text-neg ring-1 ring-inset ring-neg/25',
+};

@@ -26,6 +26,8 @@ const SPEC: Record<string, { years: number; source: string }> = {
   AUDUSD: { years: 27, source: 'M.USD.EUR.SP00.A,M.AUD.EUR.SP00.A · Ecb' },
   NZDUSD: { years: 27, source: 'M.USD.EUR.SP00.A,M.NZD.EUR.SP00.A · Ecb' },
   XAUUSD: { years: 22, source: 'monthly:GLD · AlphaVantage' },
+  XAGUSD: { years: 20, source: 'monthly:SLV · AlphaVantage' },
+  SPX: { years: 26, source: 'monthly:SPY · AlphaVantage' },
 };
 
 const YEAR = new Date().getUTCFullYear();

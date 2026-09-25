@@ -1,7 +1,7 @@
 import { useTranslations } from 'next-intl';
-import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { BIAS_SURFACE } from '@/lib/score';
+import { BIAS_SURFACE, TIER_SURFACE, tierFromScore, type ScoreTier } from '@/lib/score';
 import type { Bias, FactorCategory, Importance } from '@/lib/mock/types';
 
 const ICON: Record<Bias, typeof ArrowUpRight> = {
@@ -37,6 +37,42 @@ export function BiasBadge({
     >
       <Icon className="size-3 shrink-0" aria-hidden />
       {label}
+    </span>
+  );
+}
+
+const TIER_ICON: Record<ScoreTier, typeof ArrowUpRight> = {
+  strongBullish: ArrowUpRight,
+  leanBullish: TrendingUp,
+  directionless: Minus,
+  leanBearish: TrendingDown,
+  strongBearish: ArrowDownRight,
+};
+
+/**
+ * Five-tier label derived from the SCORE, not the stored bias.
+ *
+ * The stored bias keeps its 65/35 thresholds — that is the engine's
+ * high-conviction call and history is not rewritten. This exists because three
+ * labels hid a measured distinction: a 37.7 read as "neutral" when the
+ * calibration data (§6.19) shows the 35–45 band carries a real lean. The tier
+ * boundaries sit exactly on the calibration bands.
+ */
+export function TierBadge({ score, className }: { score: number; className?: string }) {
+  const t = useTranslations('tier');
+  const tier = tierFromScore(score);
+  const Icon = TIER_ICON[tier];
+
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-[12px] font-medium leading-none',
+        TIER_SURFACE[tier],
+        className
+      )}
+    >
+      <Icon className="size-3 shrink-0" aria-hidden />
+      {t(tier)}
     </span>
   );
 }

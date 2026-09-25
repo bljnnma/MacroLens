@@ -102,6 +102,30 @@ public sealed class OecdClient(HttpClient http, ILogger<OecdClient> logger) : IR
                     freq == "Q");
             }
 
+            case "gdp":
+                // FREQ.ADJUSTMENT.REF_AREA.SECTOR.COUNTERPART_SECTOR.TRANSACTION
+                // .INSTR_ASSET.ACTIVITY.EXPENDITURE.UNIT_MEASURE.PRICE_BASE
+                // .TRANSFORMATION.TABLE_IDENTIFIER
+                //
+                // Quarterly, seasonally adjusted (Y), gross domestic product
+                // (B1GQ), chain-linked volume (L), growth over the PREVIOUS
+                // period (G1) — already a percent, so no transform on ingestion.
+                //
+                // GY (year-on-year) was the alternative and is rejected: a
+                // four-quarter comparison smooths away the turn this factor
+                // exists to catch, and CPI already carries the annual view.
+                //
+                // The euro area is "EA" here, not the "EA20" the confidence and
+                // Eurostat datasets use. Probed against the live API 2026-08-14:
+                // EA returns 2026-Q2 at +0.44%, matching Eurostat's namq_10_gdp
+                // reading of +0.4% for the same quarter — two independent
+                // publications of the same number, which is why this one is
+                // trusted without a second provider.
+                return (
+                    "OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_GROWTH_OECD,1.1",
+                    $"Q.Y.{args}...B1GQ.....L.G1.",
+                    true);
+
             case "unemployment":
                 // REF_AREA.MEASURE.UNIT_MEASURE.TRANSFORMATION.ADJUSTMENT.SEX
                 // .AGE.ACTIVITY.FREQ — seasonally adjusted (Y), both sexes,

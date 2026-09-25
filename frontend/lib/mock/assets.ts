@@ -14,6 +14,20 @@ export const ASSETS: Asset[] = [
     exposures: [{ currency: 'USD', direction: -1 }],
   },
   {
+    symbol: 'XAGUSD',
+    market: 'metals',
+    displayOrder: 11,
+    name: { mn: 'Мөнгө', en: 'Silver' },
+    exposures: [{ currency: 'USD', direction: -1 }],
+  },
+  {
+    symbol: 'SPX',
+    market: 'indices',
+    displayOrder: 12,
+    name: { mn: 'S&P 500', en: 'S&P 500' },
+    exposures: [{ currency: 'USD', direction: 1 }],
+  },
+  {
     symbol: 'EURUSD',
     market: 'forex',
     displayOrder: 2,

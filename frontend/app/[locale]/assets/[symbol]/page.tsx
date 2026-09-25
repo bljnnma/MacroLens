@@ -120,7 +120,7 @@ export default async function AssetDetailPage({
             </span>
           </div>
           <div className="flex flex-1 items-center justify-center pt-2">
-            <BiasGauge score={score.score} bias={score.bias} />
+            <BiasGauge score={score.score} />
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 import { formatScore, formatPercent } from '@/lib/format';
 import { scoreOffsetPercent, coverageDots } from '@/lib/score';
+import { TIER_TEXT, tierFromScore } from '@/lib/score';
 import type { Bias } from '@/lib/mock/types';
 
 const TONE: Record<Bias, { text: string; bar: string }> = {
@@ -63,7 +64,10 @@ export function ScoreBadge({
   showBar?: boolean;
   muted?: boolean;
 }) {
-  const tone = TONE[bias];
+  // Text colour follows the five-step tier so 37.7 and 50.4 stop sharing a
+  // shade; the BAR keeps the stored bias — its side is the score's side of 50
+  // either way, and the bar is a magnitude, not a label.
+  const tone = { ...TONE[bias], text: TIER_TEXT[tierFromScore(score)] };
   const sizes = {
     sm: 'text-[13px] font-semibold',
     md: 'text-[15px] font-semibold',
@@ -78,7 +82,17 @@ export function ScoreBadge({
       >
         {formatScore(score)}
       </span>
-      {showBar && <ScoreBar score={score} bias={bias} width={size === 'lg' ? 120 : 64} />}
+      {/* Hidden on phones: the bar added ~76px to a table already scrolling
+          sideways in a 375px viewport, and the number plus tier badge carry
+          the same reading. */}
+      {showBar && (
+        <ScoreBar
+          score={score}
+          bias={bias}
+          width={size === 'lg' ? 120 : 64}
+          className="hidden sm:block"
+        />
+      )}
     </div>
   );
 }

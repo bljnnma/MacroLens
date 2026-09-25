@@ -230,7 +230,7 @@ export const INDICATORS: Indicator[] = [
       en: 'It shows how the market is already positioned. Crowded positioning flags reversal risk that releases alone will not.',
     },
     howItAffects: {
-      mn: 'MVP-д зөвхөн харагдана — оноололтын жин 0. Оноололтын тодорхойлолт эцэслэгдсэний дараа жин олгоно.',
+      mn: 'MVP-д зөвхөн харагдана — онооны жин 0. Онооны аргачлал эцэслэгдсэний дараа жин олгоно.',
       en: 'Displayed only in the MVP, with weight 0. It will be weighted once the scoring specification is finalised.',
     },
   },

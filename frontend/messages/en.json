@@ -17,7 +17,8 @@
     "journal": "Trading Journal",
     "cot": "COT Positioning",
     "trend": "Price Trend",
-    "seasonality": "Seasonality"
+    "seasonality": "Seasonality",
+    "analysis": "Market Analysis"
   },
   "topbar": {
     "searchPlaceholder": "Search assets, indicators...",
@@ -102,6 +103,15 @@
     "indices": "Indices",
     "dollarIndex": "Dollar Index",
     "crypto": "Crypto"
+  },
+  "categoryShort": {
+    "policy": "Policy",
+    "inflation": "Inflation",
+    "growth": "Growth",
+    "labour": "Jobs",
+    "sentiment": "Environment",
+    "positioning": "Positioning",
+    "technical": "Technical"
   },
   "category": {
     "policy": "Monetary policy",
@@ -534,5 +544,60 @@
       "nov": "Nov",
       "dec": "Dec"
     }
+  },
+  "admin": {
+    "title": "Admin — ingestion",
+    "subtitle": "Scheduler state. The window that tells a quiet feed from a broken one.",
+    "noRoles": "no roles",
+    "providerKey": "FRED key",
+    "providerKeyHint": "Without it no tick runs at all — FRED backs every market series and all of USD.",
+    "configured": "Configured",
+    "missing": "Missing",
+    "sources": "Sources",
+    "overdue": "Overdue",
+    "overdueHint": "Sources that have not CHANGED within their cadence. Not failing — quiet.",
+    "failing": "Failing",
+    "overdueBadge": "Overdue",
+    "runTitle": "Manual run",
+    "run": "Run now",
+    "running": "Running...",
+    "runHint": "The same code path the worker uses. force=true skips the due check.",
+    "tickPolled": "Polled",
+    "tickChanged": "Changed",
+    "tickFailed": "Failed",
+    "tickRescored": "Rescored",
+    "tickNothingDue": "Nothing was due — there was nothing to change.",
+    "attentionTitle": "Needs attention",
+    "failedTimes": "failed {count} times in a row",
+    "quietSince": "last changed {time}",
+    "scheduleTitle": "All schedules",
+    "hours": "{count}h",
+    "cadence": {
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "quarterly": "Quarterly"
+    },
+    "col": {
+      "source": "Source",
+      "cadence": "Cadence",
+      "every": "Every",
+      "nextDue": "Next due",
+      "lastSuccess": "Last success",
+      "lastChange": "Last change",
+      "failures": "Fails"
+    },
+    "error": {
+      "forbidden": "You do not have admin rights.",
+      "unauthenticated": "Your session expired. Sign in again.",
+      "unavailable": "The API did not answer. Check that the backend is running."
+    }
+  },
+  "tier": {
+    "strongBullish": "Strong Bullish",
+    "leanBullish": "Bullish",
+    "directionless": "Neutral",
+    "leanBearish": "Bearish",
+    "strongBearish": "Strong Bearish"
   }
 }

@@ -40,6 +40,12 @@ public static class SeriesTransforms
             SeriesTransform.YearOverYearPercent =>
                 YearOverYear(ordered),
 
+            // Unit conversion, applied per observation so the whole history is
+            // on the indicator's declared scale — a partial conversion would put
+            // the level component's own window on two different scales.
+            SeriesTransform.Thousands =>
+                ordered.Select(o => new DerivedReading(o.Date, Math.Round(o.Value / 1000m, 4))).ToList(),
+
             // Blends and ratios are combined before this point, so by here they
             // are levels.
             SeriesTransform.BlendAverage or SeriesTransform.Ratio =>

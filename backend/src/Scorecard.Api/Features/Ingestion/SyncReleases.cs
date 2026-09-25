@@ -86,6 +86,30 @@ public sealed class SyncReleasesHandler(
             : today.AddDays(-options.Value.HistoryDays * 4);
     }
 
+    /// <summary>
+    /// When a reading became public.
+    ///
+    /// Providers stamp a PERIOD, not a publication instant, so this has to be
+    /// derived. The period END is the safe default — see SdmxCsv.PeriodEnd for
+    /// why the start is not merely imprecise but actively wrong — and a source
+    /// that knows its own schedule overrides it with
+    /// <see cref="IndicatorSource.PublicationLagDays"/>.
+    ///
+    /// The default is deliberately conservative: a stamp that is too EARLY would
+    /// score a number before anyone could trade on it, which is the one error
+    /// this model must never make. Too late merely delays a factor, which is
+    /// what the CFTC override exists to stop being a three-day-a-week
+    /// disagreement between the board and the score.
+    /// </summary>
+    internal static DateTimeOffset PublishedAt(DateOnly period, IndicatorSource source)
+    {
+        var day = source.PublicationLagDays is { } lag
+            ? period.AddDays(lag)
+            : SdmxCsv.PeriodEnd(period, source.Cadence);
+
+        return new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+    }
+
     private async Task<SyncReleaseResult?> SyncOneAsync(
         IndicatorSource source, Indicator indicator, DateOnly from, CancellationToken ct)
     {
@@ -143,12 +167,7 @@ public sealed class SyncReleasesHandler(
             var reading = ordered[i];
             var previous = i > 0 ? ordered[i - 1].Value : (decimal?)null;
 
-            // Providers stamp a period, not a publication instant. The period END
-            // is the closest defensible approximation — see SdmxCsv.PeriodEnd for
-            // why the start is not merely imprecise but actively wrong.
-            var releasedAt = new DateTimeOffset(
-                SdmxCsv.PeriodEnd(reading.Period, source.Cadence).ToDateTime(TimeOnly.MinValue),
-                TimeSpan.Zero);
+            var releasedAt = PublishedAt(reading.Period, source);
 
             if (existing.TryGetValue(reading.Period, out var row))
             {

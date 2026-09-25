@@ -17,7 +17,9 @@ export function SectionHeader({
   return (
     <div className={cn('flex items-end justify-between gap-4', className)}>
       <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold leading-tight text-fg">{title}</h2>
+        {/* Same face as the page title: one page, one heading family — a
+            Montserrat h1 over Inter h2s read as two different products. */}
+        <h2 className="font-heading text-[15px] font-semibold leading-tight text-fg">{title}</h2>
         {hint && <p className="mt-1 text-[13px] text-fg-muted">{hint}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
@@ -29,7 +31,7 @@ export function SectionLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-medium text-fg-muted transition-ui hover:bg-surface-2 hover:text-fg"
+      className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-medium text-fg-muted transition-ui hover:bg-surface-2 hover:text-fg"
     >
       {label}
       <ArrowRight className="size-3.5" aria-hidden />
@@ -84,7 +86,10 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    // font-heading, not an inline fontFamily: the inline form names a face the
+    // page had never loaded, so it rendered the fallback. The utility resolves
+    // to the self-hosted Montserrat with Inter behind it.
+    <div className="flex flex-wrap items-start justify-between gap-4 font-heading">
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-fg">{title}</h1>

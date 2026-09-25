@@ -33,6 +33,8 @@ export interface HeatmapFactorView {
   name: string;
   shortName: string;
   displayOrder: number;
+  /** Column group. Factors arrive sorted so each category's columns are contiguous. */
+  category: FactorCategory;
 }
 
 export interface HeatmapCellView {
@@ -288,4 +290,61 @@ export interface MarketSnapshotView {
   /** Assets scoring on every weighted factor — qualifies the average. */
   assetsAtFullCoverage: number;
   dataAsOf: string;
+}
+
+export interface CurrentUserView {
+  id: string;
+  email: string;
+  timeZoneId: string;
+  preferredLocale: string;
+  roles: string[];
+  isAdmin: boolean;
+}
+
+export type SyncSourceKind = 'series' | 'indicator';
+export type SyncCadence = 'daily' | 'weekly' | 'monthly' | 'quarterly';
+
+export interface SyncScheduleView {
+  sourceKind: SyncSourceKind;
+  sourceCode: string;
+  sourceCurrency: string;
+  cadence: SyncCadence;
+  isEnabled: boolean;
+  nextDueAt: string;
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  /** Last time the poll actually changed a row — distinct from a successful poll. */
+  lastChangeAt: string | null;
+  consecutiveFailures: number;
+  isOverdue: boolean;
+  checkIntervalHours: number;
+  overdueAfterDays: number;
+  lastError: string | null;
+}
+
+export interface SyncStatusView {
+  asOf: string;
+  providerConfigured: boolean;
+  overdueCount: number;
+  failingCount: number;
+  schedules: SyncScheduleView[];
+}
+
+export interface SyncSourceOutcomeView {
+  sourceKind: SyncSourceKind;
+  sourceCode: string;
+  sourceCurrency: string;
+  cadence: SyncCadence;
+  succeeded: boolean;
+  rowsChanged: number;
+  nextDueAt: string;
+  error: string | null;
+}
+
+export interface SyncTickResultView {
+  ranAt: string;
+  providerConfigured: boolean;
+  sources: SyncSourceOutcomeView[];
+  recalculated: boolean;
+  assetsScored: number;
 }

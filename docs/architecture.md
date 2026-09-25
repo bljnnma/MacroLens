@@ -1023,7 +1023,130 @@ This also widened `SyncReleases`: monthly and quarterly sources now reach back
 thirty years rather than eight, since twelve rows a year is nearly free and a
 hit rate over eight occurrences is barely a statistic.
 
-## 6.11 Chart date labels do not go through Intl
+## 6.10b Profile v7 — GDP returns, CLAIMS arrives
+
+Two additions, chosen for opposite reasons: the slowest input in the model and
+the fastest.
+
+### GDP, on all eight currencies
+
+`OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_GROWTH_OECD` carries quarterly
+seasonally-adjusted GDP (B1GQ, chain-linked volume, transformation G1) for every
+economy the model scores. USD stays on FRED's GDPC1, the same split CPI uses,
+because the BEA publishes weeks ahead of the OECD's copy and both are already
+quarter-on-quarter percent.
+
+The euro area is `EA` in this dataflow — not the `EA20` of the confidence
+datasets nor the `EA21` of Eurostat's HICP. Three aggregates, three spellings,
+one currency; a copied code returns an empty selection that the client reports as
+"no records" rather than an error. Probed live 2026-08-14: `EA` read +0.44% for
+2026-Q2 where Eurostat's `namq_10_gdp` read +0.4% — an independent publication of
+the same number, which is why one provider was enough.
+
+Two objections had kept GDP retired since v2. One is now false:
+
+> "Quarterly, so it can never reach the 12 readings the level component needs
+> inside the load window."
+
+That was true of a 500-day window. `HistoryLookbackDays` is 1825 — twenty
+quarters. The live explanation confirms it: *"Euro area 0.4% · 60th percentile of
+20 readings."* `ProfileV7Tests.Quarterly_gdp_still_reaches_the_level_component`
+now asserts it rather than leaving it to be re-derived.
+
+The other objection stands and is priced in: GDP is three months old by
+construction, so its weight (8) is junior to every monthly factor.
+
+### CLAIMS — the first USD-scoped release factor
+
+FRED's `IC4WSA`, the four-week moving average of initial jobless claims. Not the
+raw weekly `ICSA`: a single state's holiday processing swings that print, and the
+level component would rank noise as a turn.
+
+**UsdScoped**, like DXY and YIELD, and that is the whole design. Initial claims
+exist for the United States alone, so there is no differential to form; a
+currency-scoped CLAIMS would demand a reading for both legs of every pair, find
+one, and return null — the factor would silently never score and the only symptom
+would be a coverage figure a few points light.
+
+The sign arrives through two independent inversions, which is why it is tested on
+both sides of the dollar rather than on one asset: the indicator's
+`CurrencyDirection` (−1) turns falling claims into a positive USD reading, and
+the asset's own USD exposure decides whether that helps or hurts. Live at the
+2026-08-14 rescore, claims at the 1st percentile of 260 weekly readings:
+
+| | DXY | USDJPY | EURUSD | XAUUSD |
+|---|---|---|---|---|
+| USD exposure | +1 | +1 | −1 | −1 |
+| CLAIMS reading | +2 | +2 | −2 | −2 |
+
+Weight is 3–5. Not for staleness — it is the freshest input there is — but
+because it is noisy and partly restates what LABOUR already says. It earns its
+place by being early, not by being independent.
+
+CLAIMS is a separate factor from LABOUR rather than a second indicator under it:
+the loader picks ONE release per (factor, currency), so filing both under LABOUR
+would have made a rate and a headcount compete for the USD slot on a tiebreak.
+
+### What v7 does not add
+
+PMI stays retired — ISM and S&P Global are licensed and no free equivalent covers
+the other seven. RETAIL stays retired because the OECD's turnover series has no
+Australia at all, and a differential with a hole in it is worse than no factor.
+The OECD's business-confidence index (BCICP, all eight, monthly) is the obvious
+PMI substitute and is deliberately left for its own version rather than bundled
+here.
+
+### Three defects the rollout exposed
+
+1. **The test fixture listed contributors by hand.** Production scans the
+   assembly; `Fixture.Contributors()` was a literal array. CLAIMS therefore
+   scored in the app and not in a single test, and the only symptom was coverage
+   a few points below the profile's own weights. The fixture now performs the
+   same scan, so the two cannot diverge again.
+2. **A unit mismatch a fixture cannot catch.** FRED ships claims as PEOPLE
+   (199,000) while the indicator's bands and label are in thousands. The fixture
+   said 199 and agreed with itself; only the first live sync disagreed. Fixed
+   with `SeriesTransform.Thousands`, a per-observation conversion — a partial one
+   would put the level component's own window on two scales.
+3. **`+199K` for a level.** The Thousands unit prints an explicit sign because
+   COT's net and NFP's change are genuinely signed. A count is not, and "+199K"
+   beside a level reads as "claims rose by 199 thousand" — a different and much
+   worse statement than the data makes. `IndicatorUnit.ThousandsCount` prints the
+   same suffix without the sign.
+
+## 6.11 Heatmap column groups
+
+Ten bare factor codes in a row do not say which are macro releases and which are
+price-derived, so reading the matrix required already knowing the model. Columns
+now carry a spanned category header, in EdgeFinder's shape.
+
+`HeatmapGroups.Order` is the single definition of the sequence — Technical,
+Positioning, Growth, Inflation, Labour, Policy, Sentiment — reading outside-in:
+what price and speculators are doing now, then the releases that explain it,
+then policy, which is where the macro story lands rather than where it starts.
+
+Sorting is `(group, DisplayOrder)`, NOT `DisplayOrder` alone. The catalogue's
+order interleaves categories — RATE and YIELD are both policy at positions 1 and
+8, GDP/PMI/RETAIL have LABOUR between them — and a spanned header over a
+non-contiguous run draws a category's name twice, or worse, over columns that
+belong to another group. `HeatmapGroupingTests` asserts every category forms one
+unbroken run over the real seed, and that an unlisted category sorts into a
+trailing group rather than throwing.
+
+`lib/heatmap/groups.ts` mirrors the order for the OFFLINE path only; the API is
+the authority and the real path receives factors already sorted. Group labels
+come from a separate short set (`categoryShort`), because the full names are the
+widest text in their column — "Хөдөлмөрийн зах зээл" over one 84px column
+stretched it to 139px, and a heatmap whose columns are different widths stops
+reading as a matrix. The full name is the `title`.
+
+**What the grouping exposed:** at the time it shipped, the live profiles scored
+seven factors and the Growth group was EMPTY — GDP, PMI and RETAIL had been
+retired in profile v2 and never returned. A flat row of codes hid that
+completely; a labelled group with nothing under it did not. Profile v7 (§6.10b)
+filled it with GDP the same day, and Labour now spans two columns.
+
+## 6.12 Chart date labels do not go through Intl
 
 Building the COT table surfaced a bug that had been live in every client-side
 chart: `Intl.DateTimeFormat('mn-MN', { month: 'short' })` returns
@@ -1075,6 +1198,7 @@ AssetDetail       { symbol, name, market, score, bias, baseline: 50,
 FactorContribution{ factorCode, factorName, category, rawValue,
                     normalizedScore, weight, contribution, explanation }
 HeatmapResponse   { factors: FactorSummary[], rows: HeatmapRow[] }
+FactorSummary     { code, name, shortName, displayOrder, category }
 HeatmapRow        { symbol, name, market, cells: { factorCode, normalizedScore }[] }
 ```
 
@@ -1214,3 +1338,412 @@ D:\ScorecardProject\
 
 1. **`glossary-mn.md` ownership** — the Mongolian explanation templates in `scoring-spec.md` §9 are drafts pending native review. This blocks UI copy, not backend work.
 2. **Seed fixture authorship** — who supplies the ~8 currencies × 6 indicators of realistic release data, plus DXY / US10Y_REAL history (≥60 observations for the percentile window to activate).
+
+## 6.13 Admin surface — the scheduler's window
+
+Settings gains an operator section, visible only to holders of the `admin` role.
+
+`GET /api/v1/me` exists because Identity's bearer tokens are opaque: a client
+cannot read a role out of one, so without this the UI would have to probe an
+admin endpoint and infer the answer from a 403. It returns the roles plus a
+derived `isAdmin` — a client that string-matches a role name is a client that
+will eventually match the wrong one.
+
+**Hiding the panel is a courtesy, never a control.** Every admin endpoint keeps
+its own `AuthorizeAttribute` from the route convention; `/me` only decides
+whether to OFFER an action.
+
+Reads go through `apiGetPrivate` (bearer, `cache: 'no-store'`) and the page is
+`force-dynamic`. Next's fetch cache is keyed by URL and shared across every
+visitor, so a cached schedule table would hand one operator's view to the next
+request — and, worse, would show a stale scheduler as a healthy one.
+
+The manual run is a Server Action calling `apiPostPrivate`, not a client fetch:
+the bearer token stays in the httpOnly cookie, and Next verifies the request
+origin on an action so the button cannot be pressed from another site. It hits
+`POST /admin/sync/run?force=true` — the SAME code path the background worker
+runs, under the same cluster-wide advisory lock, so pressing it during a
+scheduled tick is refused rather than overlapping.
+
+What the panel reports comes back from the tick itself rather than being
+guessed: sources polled, sources changed, sources failed, assets rescored. An
+empty tick says so explicitly — "nothing was due" — because a button that did
+exactly what it should otherwise reads as a button that did nothing.
+
+The table separates **last success** from **last change**, which is the whole
+reason the schedule stores both: a monthly source answers successfully sixty
+times between prints, so only the gap since the last CHANGE distinguishes a
+quiet feed from a broken one. Overdue and failing are likewise separate counts —
+overdue means silent past its cadence, failing means the poll threw.
+
+## 6.14 Silver — a new asset with no profile change
+
+XAGUSD joins Metals and inherits `Metals Core v7` whole. That is the claim the
+market-level profile exists to make: silver's macro drivers ARE gold's — real
+yields, the dollar, policy rates, inflation — so a second precious metal needs
+seed rows, not a scoring decision.
+
+Sources, all probed live 2026-08-22:
+
+| Feed | Source | Depth |
+|---|---|---|
+| COT | `SILVER - COMMODITY EXCHANGE INC.` | 451 weekly reports to 2018-01-02 |
+| TREND | Alpha Vantage `SLV` | daily, current |
+| Seasonality | `monthly:SLV` | 244 months to 2006 |
+
+`SLV` is accepted for the same reason `GLD` was: a PHYSICALLY BACKED trust, so
+its price is the metal plus a slow fee drag rather than a futures roll. Only the
+3d/14d crossover is read, and a constant drag cannot move a crossover.
+
+Oil was considered in the same pass and declined. Its price is structurally two
+to four business days stale — FRED's `DCOILWTICO` and Alpha Vantage's `WTI`
+endpoint return IDENTICAL numbers because both source from the EIA, so no free
+provider is current. A "3-day average" would really be days t−3 to t−5, which is
+the DXY lesson at smaller scale. Its COT is worse: the NYMEX benchmark
+(`WTI-PHYSICAL`) lost its history to the February 2022 rename and reads net long
++122K, while the ICE Europe contract keeps full depth and reads net SHORT −17.5K.
+Contract choice would flip the factor's sign. And the Metals profile puts 46% on
+DXY plus YIELD, which explain gold and do not explain crude.
+
+### Two defects silver exposed
+
+**Assets were the one reference table with no reconcile path.** Sources and
+schedules for XAGUSD appeared on restart; the asset row did not, because
+`SeedReferenceAsync` skips a populated database and nothing else inserted it.
+The symptom was a market that ingested data nobody scored.
+`ReconcileAssetsAsync` closes it, replacing exposures wholesale rather than
+diffing (the set is two rows and its shape IS the asset's definition) and
+deactivating rather than deleting anything dropped from the seed, because
+historical scores still point at it under rule R2.
+
+**Three price-decimal rules that disagreed.** The trend board used
+`>=1000 ? 0 : >=100 ? 2 : 4`, the detail chart's axis used `>=100 ? 0 : 4`, and
+the API's TREND label used `>=100 ? 0 : 4` while its comment claimed it matched
+the frontend. None had a band for an instrument priced in tens, so silver
+printed as `62.7200` and its axis as `49.0000`. `priceDecimals` in
+`lib/format.ts` is now the single rule — `>=1000` none, `>=10` two, otherwise
+four — mirrored once in `TrendContributor`. It also fixes a defect nobody had
+noticed: USDJPY had been printing `152` with the pip rounded away.
+
+## 6.15 S&P 500 — the rename trap, third occurrence
+
+SPX joins Indices and inherits `Index Core v7` unchanged, the same way silver
+joined Metals. Three feeds, each chosen against a live probe on 2026-08-23.
+
+**COT is where the care went.** The CFTC has now retired three of the names this
+project would once have guessed:
+
+| Name | Status |
+|---|---|
+| `E-MINI S&P 500 STOCK INDEX - CME` | **frozen 2022-02-01**, still answering, 370 rows |
+| `S&P 500 STOCK INDEX - CME` | dead 2021-09-14 |
+| `E-MINI S&P 500 - CME` | live, 237 weeks from the 2022 rename |
+| `S&P 500 Consolidated - CME` | **live, 607 weeks to 2015** ← seeded |
+
+The consolidated series wins because it spans the rename. Preferring it is only
+safe because the two live candidates AGREE on the current reading — net −15.7K
+against −10.6K, long share 48.6% against 49.1%. That agreement is the test;
+crude oil failed it, where the NYMEX and ICE contracts disagreed on the sign.
+
+**TREND uses FRED's `SP500`, which keeps a rolling TEN YEARS.** S&P restricts
+redistribution, so the series is truncated rather than discontinued. Ample for a
+14-day average.
+
+**Seasonality deliberately does NOT use it.** A screen whose entire finding is
+that ten-year windows manufacture patterns cannot be sourced from a ten-year
+window. `monthly:SPY` reaches 1999 — 321 months against SP500's 120. The result
+justifies the choice: SPX shows 1 reliable month in 12 over the full history.
+
+### Notes from the rollout
+
+- **The Alpha Vantage burst limit is one request per second**, and a tick that
+  polls two AV sources back to back trips it. Both times it happened — silver
+  and SPX — the scheduler recorded the failure, backed off five minutes and
+  succeeded on retry with no intervention. The design worked; it is recorded
+  here so the first-attempt failure in the logs is not mistaken for a fault.
+- **Gold and silver currently score identically (51.1).** Coincidence, not
+  wiring: their raw inputs differ by an order of magnitude (COT 217.9K against
+  23.6K, closes 423.36 against 62.72) and merely normalise to the same bands
+  this week. `SilverTests` pins them apart on the fixture, where they are staged
+  to diverge.
+- **NASDAQ took the same upgrade** the following day, on request. It read
+  `NASDAQ MINI` (237 weeks from the 2022 rename) and now reads
+  `NASDAQ-100 Consolidated`, which carries 607. Two reasons: depth, and
+  comparability — the two index assets sit side by side on the board, so a
+  percentile over 4.5 years next to one over 11.6 would not mean the same thing.
+  The re-sync deepened the stored history from 237 rows to 434 (capped by our
+  own eight-year fetch window, not the source).
+
+  The consolidated series is a BROADER measure — e-mini plus micro on a common
+  notional. Probed 2026-08-23: the two agree on the last two weeks (-10.4K vs
+  -12.1K, long share 47.07% vs 46.46%) and diverge on the third (-14.6K vs
+  -35.0K), same sign throughout. The gap is the micro contract, which is
+  positioning the mini alone never counted.
+
+  **The score did not move** — 29.7 before and after, COT still -2. The bands are
+  discrete, and both windows put the current reading in the bottom one. Worth
+  recording: a source change that improves the input is not obliged to change
+  the output, and treating an unchanged score as evidence the change failed
+  would be the wrong read.
+
+## 6.16 A publication instant is a property of the source, not the cadence
+
+Switching NASDAQ to the consolidated contract surfaced a defect that had nothing
+to do with contracts: **for three days a week the COT board and the COT score
+disagreed.**
+
+Providers stamp a PERIOD, not a publication instant, so `ReleasedAt` has to be
+derived. The rule was one line — `SdmxCsv.PeriodEnd(period, cadence)`, which for
+a weekly source is period + 6 days. The CFTC's report is as of Tuesday and
+published the following **Friday**, so it was stamped the following **Monday**.
+The scoring loader ignores any release stamped ahead of `asOf`, so from Friday
+to Monday the engine could not see the newest report — while the COT board,
+which reads the newest row outright, showed it immediately.
+
+Measured on 2026-08-23:
+
+| | Board | Engine |
+|---|---|---|
+| NASDAQ | −12.07K, pct 4 | **−42.91K**, pct 0 |
+| XAUUSD | 222.19K, n=2 | **217.94K**, n=1 |
+
+This is the same failure §6.8 records having fixed once. That fix aligned the
+percentile WINDOW; it did not align **which row is latest**, and the second half
+went unnoticed because it is only visible three days out of seven.
+
+`IndicatorSource.PublicationLagDays` (nullable) now carries the schedule, and
+`SyncReleasesHandler.PublishedAt` prefers it over the cadence default. It has to
+live on the SOURCE because the two weekly feeds in this model publish
+differently: the CFTC report is Tuesday + 3, while FRED's jobless claims cover
+the week ending Saturday and land the following Thursday, + 5. One "weekly" rule
+cannot be right for both.
+
+The default stays period-end and stays deliberately conservative. A stamp that
+is too LATE merely delays a factor; a stamp that is too EARLY would score a
+number before anyone could have traded on it, which is the one error this model
+must not make. `PublicationStampTests` pins that direction explicitly, along
+with the CFTC and claims schedules and a guard that every CFTC source declares
+the lag — one that missed it would reopen the disagreement for a single market,
+which is far harder to spot than all of them being wrong together.
+
+Existing rows re-stamp themselves: the sync already compares `ReleasedAt` and
+corrects it, so one poll per source fixed the whole history. Board and engine now
+agree on all four asset-level markets, and the scores moved accordingly — NASDAQ
+29.7 → 33.7, gold 51.1 → 53.3, silver 51.1 → 46.5, because the engine is finally
+reading the week the screen was already showing.
+
+## 6.17 Backtest — do the weights point the right way?
+
+`POST /api/v1/admin/backtest?from=&to=&factors=` replays the live engine month by
+month. Not a trading backtest — no positions, costs or sizing. It asks one
+question: when the score leaned one way, did the next month go that way?
+
+It reuses the engine rather than reimplementing it: `ScoringDataLoader.Project`
+called with a past `asOf`, the same contributors, the same strategy. The loader
+already filters on `ReleasedAt <= asOf`, so each month scores only on what had
+been published by then — look-ahead is excluded by construction, not by a second
+implementation that would have to be kept honest. Fixture rows (`Source =
+Manual`) are excluded, so a factor cannot look covered across years it was never
+observed in. Weight experiments (`BacktestMath.WithWeightScaled`) build
+DETACHED profile copies; the stored profile is never touched (rule R3).
+
+Definitions, pinned by `BacktestMathTests`: a hit is the score's side of 50
+matching the sign of the next month's close-to-close return; scores within ±2.5
+of neutral are excluded (no directional claim was made); a flat month counts
+against; fewer than 30 usable observations withholds the rate; IC is Spearman
+on ranks so one fat-tailed month cannot dominate.
+
+The admin endpoint is the product surface. `LiveBacktestHarness` (xUnit,
+skipped unless `BACKTEST_OUT` is set) is the operator path that wrote the
+results below — it boots the real host in Development and calls the handler
+directly, which is how the run happened without anyone typing the admin password
+into a tool.
+
+### Run of 2026-08-24, profile v7
+
+Two layers, because the factors do not share a history: the four macro
+factors plus DXY/YIELD reach 1999 (FRED's `DFII10`/`DTWEXBGS` were deepened to
+2003/2006 for this — `SyncSeriesHandler` gained a `from` override; the live
+252-day window is unaffected, confirmed at the 90th percentile before and after),
+while COT/TREND/CLAIMS begin in 2018.
+
+**Layer 1 — macro + dollar, 1999–2026, 331 months.**
+
+| Market | n | hit | IC |
+|---|---:|---:|---:|
+| Forex | 999 | **57.1%** | +0.135 |
+| Metals | 454 | 53.5% | +0.042 |
+| DollarIndex | 226 | 54.0% | +0.082 |
+| Indices | 530 | 54.1% | +0.103 |
+
+**Layer 2 — all nine factors, 2018-06 → 2026-07, 98 months.**
+
+| Market | n | hit | IC |
+|---|---:|---:|---:|
+| Forex | 564 | **60.5%** | +0.196 |
+| Metals | 183 | 53.0% | +0.100 |
+| DollarIndex | 90 | 52.2% | +0.158 |
+| Indices | 175 | 54.3% | −0.027 |
+
+The standard error of a hit rate is ≈ √(p(1−p)/n): about **1.6pp at n≈1000,
+3.7pp at n≈180, 5.3pp at n≈90.** That is the ruler every delta below is read
+against.
+
+### What the experiments say
+
+- **Forex is the model working.** 57.1% over 27 years on 999 calls is ≈4.5
+  standard errors above coin-flip; 60.5% with the full model is further still.
+  Removing any single factor costs 0.6–3.2pp; the largest cost is DXY (−3.2pp
+  on layer 1), then RATE (−1.7), CPI (−1.5). No ±30% move on any factor clears
+  noise in either direction. **The Forex weights are defensible as they stand.**
+- **Metals is near coin-flip (53%), and gold alone is AT coin-flip** (50.4% on
+  228 calls, IC −0.001). Silver carries the market (56.6%). The only
+  clearly-costly removal is YIELD (−3.5pp) — it is doing real work — while no
+  addition helps. The profile's thesis (gold = dollar + real yields) is not
+  refuted, but it does not forecast gold's monthly direction either.
+- **DollarIndex: CPI is the load-bearing factor.** Removing it costs 4.0pp on
+  layer 1 and 5.2pp on layer 2; scaling it ×1.3 on layer 2 ADDS 4.8pp (n=90, so
+  ≈1σ). The other direction is the interesting one: removing YIELD, GDP or
+  LABOUR each *improves* the rate by 1.4–2.9pp across BOTH layers. On n=90 none
+  is significant alone, but three factors moving the same way on two windows is
+  a pattern worth a second look.
+- **Indices is the weakest.** 54% hit, IC −0.027 on the full model; SPX exactly
+  50.0%. TREND is the one factor that clearly earns its place (−5.3pp if
+  removed). RATE ×1.3 costs 5.2pp on layer 1 — the polarity −1 on rates is
+  correct but already at its useful weight. Removing CPI or YIELD *improves*
+  layer 2 by ~2.9pp each, which at n=175 is ≈0.8σ — suggestive, not conclusive.
+
+### What this does not say
+
+It does not say the weights are optimal; it says they are not wrong in a
+detectable way on Forex, and that on the three single-asset markets the sample
+is too small to separate most ±30% moves from noise. Anyone tempted to tune
+weights to these numbers should note that a 9×3 experiment grid on n=90 will
+produce a "+4.8pp" somewhere by chance alone. The defensible reading is: keep
+Forex as is; treat DollarIndex's CPI and Indices' TREND as confirmed anchors;
+and treat the "removal helps" findings on DollarIndex and Indices as hypotheses
+to re-test when the full-model window is twice as long.
+
+## 6.18 Gold's monthly direction is not predictable from free macro signals
+
+Asked directly — "what do we add to predict gold's next month?" — the answer was
+measured rather than designed. Ten classic candidates were evaluated on 21 years
+of monthly closes (2004-12 → 2026-07, ~260 observations): gold's own 1/3/12-month
+momentum, 1- and 3-month real-yield changes (inverted), the engine's own
+real-yield-level percentile, dollar-index changes, breakeven-inflation changes,
+and VIX level and change. Script: scratchpad `gold/candidates.js`.
+
+The trap in this test is the base rate: gold rose in **53.5% of months and 61.2%
+of 3-month windows** over the sample, so "always long" is the bar — not 50%.
+
+**No candidate cleared it.** Best at one month was 12-month momentum at +1.0pp
+over the base (SE ±3.2pp — noise); every other signal, including every
+real-yield variant, scored at or below the constant bet. At three months every
+single candidate UNDERPERFORMED always-long. The engine's own gold reading
+(50.4% hit in the §6.17 backtest) is not a defect of the weights; it is what
+honest inputs produce on an asset whose monthly direction free data does not
+forecast. If a public monthly gold signal existed, it would be arbitraged away —
+this measurement is the expected result, now pinned to our own data.
+
+Consequence for the product: gold's score is a MACRO BACKDROP reading
+(supportive or hostile environment), and must be presented as that — never as
+next-month direction. The founding no-prediction rule turns out not to be only
+an ethical stance; for gold it is the empirically correct one. What retains
+value for XAUUSD traders in this model: COT crowding extremes, the trend state
+(where price is), the real-yield regime as context, and the seasonality screen's
+debunking of calendar patterns — inputs to risk and sizing, not direction calls.
+
+## 6.19 Calibration — does distance from neutral mean anything?
+
+The question that decides whether the score is information or decoration: is a
+score far from 50 RIGHT more often than one near 50? `points=true` on the
+backtest endpoint (and `Dump_points_for_calibration` in the harness) emits every
+baseline (score, forward-return) point; bucketing by |score − 50| answers it.
+
+First, the premise check: the score does NOT sit near neutral most of the time.
+Across the full-model window, 29% of asset-months fall in 45–55 (Forex 36%,
+Metals 16%). The product spends most of its life making a directional claim.
+
+**Forex, full model 2018–2026, is cleanly calibrated:**
+
+| Score band | n | hit |
+|---|---:|---:|
+| 50 ± 2.5 | 113 | 54.0% |
+| 52.5–55 / 45–47.5 | 129 | 58.9% |
+| 55–60 / 40–45 | 194 | 58.2% |
+| 60–65 / 35–40 | 139 | 60.4% |
+| **65+ / 35−** | 102 | **66.7% ±4.7** |
+
+Monotone: the further from neutral, the more often right. Two-thirds at the
+extremes is what a usable indicator looks like, and it licenses reading the
+Forex score as CONVICTION — including the neutral reading, which at ~54% is an
+honest "macro gives no edge this month, do not force it".
+
+The rest is equally instructive in the other direction. Metals shows no
+calibration (extremes hit 50.0% on the full model) — a strong gold score is not
+a stronger claim, consistent with §6.18. DollarIndex and Indices are too small
+and too jagged to certify (n per bucket 8–99, no monotone pattern). And the
+macro-only 27-year layer is NOT calibrated (extremes 55.3%, neutral 60.0%) —
+calibration appeared with the v5–v7 additions (TREND, COT, CLAIMS), which also
+lifted the aggregate hit rate from 57.1% to 60.5%. The layer-1 neutral bucket's
+60% is a base-rate artefact: slightly-above-50 scores on secularly rising assets
+collect free hits.
+
+Product consequence: conviction can be SHOWN, per market, as measured history —
+"scores at this distance from neutral have been right X% of the time (n=…)" on
+the asset page, forex only. Metals must never carry such a label. Not
+implemented yet; recorded here as licensed by the data.
+
+## 6.20 Five display tiers
+
+A user caught SPX at 37.7 labelled "neutral". Mechanically correct — the stored
+bias flips only at the profile's 65/35 thresholds — but §6.19 had just measured
+the 35–45 band carrying a real lean (~58–60% on forex). Three labels were hiding
+a distinction the data supports.
+
+Display now derives five tiers from the score alone, boundaries on the
+calibration bands (a boundary score belongs to the directional side):
+
+| Score | mn | en |
+|---|---|---|
+| ≥ 65 | Өсөлттэй | Bullish |
+| 55–65 | Өсөх хандлагатай | Leaning bullish |
+| 45–55 | Чиглэлгүй | Directionless |
+| 35–45 | Буурах хандлагатай | Leaning bearish |
+| ≤ 35 | Бууралттай | Bearish |
+
+`tierFromScore` in `lib/score.ts` is the single definition; the badge, the
+asset-page gauge (now five arc zones with ticks at 35/45/55/65), the heatmap
+score column and the score badge all read it. The STORED bias is untouched —
+three-valued, thresholds in the profile, history not rewritten — so the API
+contract and every persisted row stay as they were; tiers are presentation.
+The markets-page bias filter still filters on the stored three-value bias.
+
+## 6.21 Dashboard UI audit (2026-08-24)
+
+Measured, not eyeballed: geometry and colour read out of the live DOM at
+1280/768/375 in both themes, ratios computed from the theme hexes.
+
+Clean at desktop: no horizontal overflow, no clipped text, both header rows of
+the grouped heatmap intact. Three real defects found and fixed:
+
+1. **The lean tier tones failed WCAG.** `text-neg/70` on the dark surface
+   measured **3.03:1** (AA needs 4.5 for this size); `text-neg/80` in the badge
+   3.57:1. Alpha fades a colour toward its background by construction, so
+   opacity was the wrong mechanism for "weaker claim". Lean text is now
+   full-strength — dark 7.44/5.45:1, light ≥4.91:1 — and the lean/strong
+   distinction rides on badge tint (5% vs 10%), ring (15% vs 25%), icon shape
+   and the label itself. A measurement note: opacity-modified Tailwind colours
+   resolve to `oklab(... / a)`, which a naive rgb() parser reads as garbage —
+   ratios for such tokens must be computed from the theme hex.
+2. **20px tap targets.** The heatmap-preview row-symbol buttons measured 47×20
+   on a phone (compact mode hides the asset name that gave them height).
+   `py-1.5` lifts them to ≥32px. Section links ("view all") got `min-h-8` for
+   the same reason.
+3. **The score bar pushed the mobile table wider for nothing.** Hidden below
+   `sm`; the number and tier badge carry the same reading, and the table stays
+   inside its own scroll container either way.
+
+One measurement trap for future audits: a BACKGROUND browser tab reports
+`clientWidth 0` and every overflow check "fails". Front the tab before
+measuring — the first light-theme pass reported a phantom overflow this way.

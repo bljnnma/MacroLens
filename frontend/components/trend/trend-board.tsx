@@ -1,5 +1,6 @@
 'use client';
 
+import { priceDecimals } from '@/lib/format';
 import { useTranslations } from 'next-intl';
 import { Line, LineChart, ResponsiveContainer } from 'recharts';
 import { Link } from '@/i18n/routing';
@@ -8,7 +9,7 @@ import type { TrendAssetView } from '@/lib/data/types';
 
 const FLAG: Record<string, string> = {
   EURUSD: '🇪🇺', GBPUSD: '🇬🇧', USDJPY: '🇯🇵', AUDUSD: '🇦🇺',
-  NZDUSD: '🇳🇿', USDCAD: '🇨🇦', USDCHF: '🇨🇭', NASDAQ: '📈', XAUUSD: '🥇',
+  NZDUSD: '🇳🇿', USDCAD: '🇨🇦', USDCHF: '🇨🇭', NASDAQ: '📈', SPX: '📊', XAUUSD: '🥇', XAGUSD: '🥈',
 };
 
 export interface TrendRow extends TrendAssetView {
@@ -25,9 +26,8 @@ export function TrendBoard({ rows }: { rows: TrendRow[] }) {
   );
 }
 
-function digits(value: number): number {
-  return value >= 100 ? (value >= 1000 ? 0 : 2) : 4;
-}
+// Shared with the detail page and mirrored by the API label — see priceDecimals.
+const digits = priceDecimals;
 
 function TrendCard({ row }: { row: TrendRow }) {
   const t = useTranslations('trend');

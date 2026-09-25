@@ -14,6 +14,10 @@ const LATEST: Record<string, number> = {
   // spot. A fixture that quietly used spot would hide the very thing the
   // source label exists to disclose.
   XAUUSD: 404.92,
+  // SLV, same reasoning as GLD: a physically backed trust priced far below the
+  // metal it holds.
+  XAGUSD: 62.72,
+  SPX: 5180,
 };
 
 const SOURCE: Record<string, string> = {
@@ -26,6 +30,8 @@ const SOURCE: Record<string, string> = {
   USDCHF: 'D.CHF.EUR.SP00.A,D.USD.EUR.SP00.A · ecb',
   NASDAQ: 'NASDAQ100 · fred',
   XAUUSD: 'GLD · alphaVantage',
+  XAGUSD: 'SLV · alphaVantage',
+  SPX: 'SP500 · fred',
 };
 
 const DAYS = 261;

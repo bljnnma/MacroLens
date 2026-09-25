@@ -25,10 +25,91 @@ public sealed class DatabaseSeeder(AppDbContext db, ILogger<DatabaseSeeder> logg
         // landed — the symptom looked like a threshold that was too tight rather
         // than a threshold that was never applied.
         await ReconcileReferenceMetadataAsync(ct);
+        await ReconcileAssetsAsync(ct);
         await ReconcileCurrencyPoliciesAsync(ct);
         await ReconcileProfilesAsync(ct);
         await ReconcileIndicatorSourcesAsync(ct);
         await ReconcileSchedulesAsync(ct);
+    }
+
+    /// <summary>
+    /// The traded universe — configuration, upserted by symbol.
+    ///
+    /// Added the day silver was: sources and schedules for XAGUSD reconciled
+    /// fine, the asset row did not, and the symptom was a market that ingested
+    /// data nobody scored. Every other reference table was already here; assets
+    /// were the one that still required a database reset, which is exactly the
+    /// class of gap this whole method exists to close.
+    ///
+    /// Exposures are reconciled too, and by REPLACEMENT rather than merge: the
+    /// set is two rows at most and its shape is the asset's definition, so a
+    /// diff would be more code for the same result.
+    ///
+    /// Nothing is ever deleted. An asset dropped from the seed is deactivated,
+    /// because its historical scores still point at it and rule R2 forbids
+    /// rewriting them.
+    /// </summary>
+    private async Task ReconcileAssetsAsync(CancellationToken ct)
+    {
+        var existing = await db.Assets
+            .Include(a => a.Exposures)
+            .ToDictionaryAsync(a => a.Symbol, StringComparer.Ordinal, ct);
+
+        var seeded = SeedData.Assets();
+        var changed = 0;
+
+        foreach (var seed in seeded)
+        {
+            if (!existing.TryGetValue(seed.Symbol, out var row))
+            {
+                db.Assets.Add(seed);
+                changed++;
+                continue;
+            }
+
+            if (row.Name != seed.Name || row.Market != seed.Market
+                || row.DisplayOrder != seed.DisplayOrder || !row.IsActive)
+            {
+                row.Name = seed.Name;
+                row.Market = seed.Market;
+                row.DisplayOrder = seed.DisplayOrder;
+                row.IsActive = true;
+                changed++;
+            }
+
+            var current = row.Exposures
+                .Select(e => (e.CurrencyCode, e.Direction))
+                .OrderBy(e => e.CurrencyCode, StringComparer.Ordinal);
+            var wanted = seed.Exposures
+                .Select(e => (e.CurrencyCode, e.Direction))
+                .OrderBy(e => e.CurrencyCode, StringComparer.Ordinal);
+
+            if (current.SequenceEqual(wanted)) continue;
+
+            db.AssetCurrencyExposures.RemoveRange(row.Exposures);
+            foreach (var exposure in seed.Exposures)
+            {
+                exposure.AssetId = row.Id;
+                db.AssetCurrencyExposures.Add(exposure);
+            }
+            changed++;
+        }
+
+        var retired = existing.Values
+            .Where(a => a.IsActive && seeded.TrueForAll(s => s.Symbol != a.Symbol))
+            .ToList();
+
+        foreach (var asset in retired)
+        {
+            asset.IsActive = false;
+            changed++;
+        }
+
+        if (changed == 0) return;
+
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation(
+            "Assets reconciled: {Changed} row(s), {Retired} deactivated.", changed, retired.Count);
     }
 
     /// <summary>Central bank mandates — configuration, upserted by currency.</summary>
@@ -274,13 +355,15 @@ public sealed class DatabaseSeeder(AppDbContext db, ILogger<DatabaseSeeder> logg
                 if (row.Provider == seed.Provider
                     && row.ProviderSeriesId == seed.ProviderSeriesId
                     && row.Transform == seed.Transform
-                    && row.Cadence == seed.Cadence)
+                    && row.Cadence == seed.Cadence
+                    && row.PublicationLagDays == seed.PublicationLagDays)
                     continue;
 
                 row.Provider = seed.Provider;
                 row.ProviderSeriesId = seed.ProviderSeriesId;
                 row.Transform = seed.Transform;
                 row.Cadence = seed.Cadence;
+                row.PublicationLagDays = seed.PublicationLagDays;
                 updated++;
                 continue;
             }
@@ -294,6 +377,7 @@ public sealed class DatabaseSeeder(AppDbContext db, ILogger<DatabaseSeeder> logg
                 ProviderSeriesId = seed.ProviderSeriesId,
                 Transform = seed.Transform,
                 Cadence = seed.Cadence,
+                PublicationLagDays = seed.PublicationLagDays,
                 IsEnabled = true
             });
             added++;

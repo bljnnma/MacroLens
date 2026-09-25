@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
 import { ScoreBadge, CoverageBadge } from '@/components/data/score-badge';
-import { BiasBadge, DataSourceBadge, LowCoverageFlag } from '@/components/data/badges';
+import { DataSourceBadge, LowCoverageFlag, TierBadge } from '@/components/data/badges';
 import { BASE_SCORE } from '@/lib/score';
 import type { Bias, Market } from '@/lib/mock/types';
 
@@ -156,7 +156,7 @@ export function TopSetupsTable({
                     />
                   </Td>
                   <Td className={compact ? 'py-2.5' : 'py-3.5'}>
-                    <BiasBadge bias={row.bias} />
+                    <TierBadge score={row.score} />
                   </Td>
                   <Td className={cn('hidden lg:table-cell', compact ? 'py-2.5' : 'py-3.5')}>
                     <span className="flex items-center gap-2">

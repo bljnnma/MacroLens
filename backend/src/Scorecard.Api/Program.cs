@@ -97,6 +97,7 @@ builder.Services.AddScoped<ListAssetsHandler>();
 builder.Services.AddScoped<GetCalendarHandler>();
 builder.Services.AddScoped<GetMarketSnapshotHandler>();
 builder.Services.AddScoped<CalculateScoresHandler>();
+builder.Services.AddScoped<Scorecard.Api.Features.Backtest.RunBacktestHandler>();
 builder.Services.AddScoped<IngestReleaseHandler>();
 builder.Services.AddScoped<SyncSeriesHandler>();
 builder.Services.AddScoped<SyncReleasesHandler>();

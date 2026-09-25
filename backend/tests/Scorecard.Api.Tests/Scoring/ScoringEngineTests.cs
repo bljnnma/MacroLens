@@ -9,40 +9,46 @@ namespace Scorecard.Api.Tests.Scoring;
 public class ScoringEngineTests
 {
     /// <summary>
-    /// Engine v2.2.0 / profile v6 values. The same fixture scored 91.0 under
+    /// Engine v2.2.0 / profile v7 values. The same fixture scored 91.0 under
     /// v1.0.0 (surprise-vs-consensus), 88.4 under v2.0.0 (own-history
-    /// percentile), 86.5 under profiles v2–v3 and 85.5 under v4; v6 hands 10
-    /// weight to gold's own price trend, which the fixture stages as a
-    /// counter-move (3d below 14d) against the bullish macro backdrop. Each
-    /// move is a change of definition, not a regression.
+    /// percentile), 86.5 under profiles v2–v3, 85.5 under v4 and 76.8 under v6,
+    /// which handed 10 weight to gold's own price trend and staged it as a
+    /// counter-move against the bullish macro backdrop. v7 gives gold CLAIMS at
+    /// 5 and trims the incumbents proportionally. Each move is a change of
+    /// definition, not a regression.
     /// </summary>
     [Fact]
     public void Gold_reproduces_the_golden_fixture()
     {
         var result = Fixture.Score("XAUUSD");
 
-        Assert.Equal(76.8m, result.Score);
+        Assert.Equal(74.8m, result.Score);
         Assert.Equal(Bias.Bullish, result.Bias);
         Assert.Equal(1m, result.Coverage);
         Assert.True(result.IsSufficient);
     }
 
     [Theory]
-    // Transcribed from PrintGoldens under profile v6 (TREND on Forex and
-    // Indices at 12, and on Metals at 10 through the accumulating gold feed).
-    // Only DXY carries no TREND row now — the Fed broad index publishes weekly
-    // and a structurally week-old "3-day" average would be a lie. Its unchanged
-    // golden pins that.
-    [InlineData("XAUUSD", 76.8)]
-    [InlineData("NASDAQ", 66.2)]
-    [InlineData("EURUSD", 78.4)]
-    [InlineData("GBPUSD", 77.6)]
-    [InlineData("AUDUSD", 71.0)]
-    [InlineData("NZDUSD", 55.6)]
-    [InlineData("USDCHF", 42.4)]
-    [InlineData("USDCAD", 42.0)]
-    [InlineData("DXY", 28.2)]
-    [InlineData("USDJPY", 21.5)]
+    // Profile v7: GDP returns on all eight currencies and CLAIMS arrives as a
+    // USD-scoped factor with the fixture's claims FALLING (205 → 199), i.e. a
+    // dollar bid. Every move below is that bid plus each currency's own growth,
+    // and the signs are the check that the USD scoping works:
+    //   DXY      28.2 → 34.3   dollar-long, gains the most
+    //   USDJPY   21.5 → 25.9   dollar is the base, rises
+    //   EURUSD   78.4 → 74.4   dollar is the quote, falls
+    //   XAUUSD   76.8 → 74.8   gold is priced in dollars, falls
+    // AUDUSD falls hardest of the pairs (71.0 → 65.3): Australia also posts the
+    // weakest growth in the fixture, so both factors push the same way.
+    [InlineData("XAUUSD", 74.8)]
+    [InlineData("NASDAQ", 67.3)]
+    [InlineData("EURUSD", 74.4)]
+    [InlineData("GBPUSD", 73.5)]
+    [InlineData("AUDUSD", 65.3)]
+    [InlineData("NZDUSD", 53.4)]
+    [InlineData("USDCHF", 44.7)]
+    [InlineData("USDCAD", 44.3)]
+    [InlineData("DXY", 34.3)]
+    [InlineData("USDJPY", 25.9)]
     public void Scores_match_the_published_fixture(string symbol, double expected)
     {
         Assert.Equal((decimal)expected, Fixture.Score(symbol).Score);
@@ -172,8 +178,8 @@ public class ScoringEngineTests
     }
 
     /// <summary>
-    /// Partial data still scores, but says so. NZD is missing a reading this
-    /// cycle and lands at 0.76 — above the floor, so the number stands with a
+    /// Partial data still scores, but says so. NZD is missing readings this
+    /// cycle and lands at 0.74 — above the floor, so the number stands with a
     /// coverage figure beside it.
     /// </summary>
     [Fact]
@@ -181,9 +187,11 @@ public class ScoringEngineTests
     {
         var result = Fixture.Score("NZDUSD");
 
-        // 0.80 under profile v5: NZD's missing labour side voids LABOUR's 17
-        // weight; TREND and COT are fully covered, so everything else counts.
-        Assert.Equal(0.80m, result.Coverage);
+        // 0.74 under profile v7. A differential needs BOTH legs, so New
+        // Zealand's two unprinted rows void the whole factor on the pair: CPI's
+        // 18 and GDP's 8 out of 100. The remaining 74 — rates, trend, COT, the
+        // dollar factors and CLAIMS — all report.
+        Assert.Equal(0.74m, result.Coverage);
         Assert.True(result.IsSufficient);
         Assert.True(result.Coverage < 1m);
     }
@@ -226,10 +234,11 @@ public class ScoringEngineTests
     /// <summary>
     /// A retired factor must not appear on a score at all — a zero-weight row
     /// would still occupy a heatmap column and imply the model considered it.
-    /// COT left this list in v3 when the CFTC integration gave it a real source.
+    /// COT left this list in v3 when the CFTC integration gave it a real source,
+    /// and GDP left it in v7 when the OECD's quarterly accounts supplied the
+    /// seven currencies it had always been missing.
     /// </summary>
     [Theory]
-    [InlineData(FactorCodes.Gdp)]
     [InlineData(FactorCodes.Pmi)]
     [InlineData(FactorCodes.Retail)]
     [InlineData(FactorCodes.Nfp)]

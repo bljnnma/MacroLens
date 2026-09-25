@@ -10,7 +10,7 @@ import { CotDetailView } from '@/components/cot/cot-detail-view';
 const FLAG: Record<string, string> = {
   USD: '🇺🇸', EUR: '🇪🇺', GBP: '🇬🇧', JPY: '🇯🇵',
   AUD: '🇦🇺', CHF: '🇨🇭', CAD: '🇨🇦', NZD: '🇳🇿',
-  XAUUSD: '🥇', NASDAQ: '📈',
+  XAUUSD: '🥇', XAGUSD: '🥈', NASDAQ: '📈', SPX: '📊',
 };
 
 export default async function CotDetailPage({

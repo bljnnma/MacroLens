@@ -21,6 +21,8 @@ public static class Labels
                 value.Value.ToString("0.0", Inv) + "%",
             IndicatorUnit.Thousands =>
                 (value.Value > 0 ? "+" : "") + value.Value.ToString("0", Inv) + "K",
+            IndicatorUnit.ThousandsCount =>
+                value.Value.ToString("0", Inv) + "K",
             _ => value.Value.ToString("0.0", Inv)
         }
     };

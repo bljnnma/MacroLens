@@ -829,6 +829,10 @@ namespace Scorecard.Api.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("provider_series_id");
 
+                    b.Property<int?>("PublicationLagDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("publication_lag_days");
+
                     b.Property<short>("Transform")
                         .HasColumnType("smallint")
                         .HasColumnName("transform");

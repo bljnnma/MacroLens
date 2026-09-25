@@ -34,6 +34,10 @@ const UNIT: Record<string, string> = {
   percent: '%',
   percentagePoints: 'pp',
   thousands: 'K',
+  // Same suffix, different sign convention on the API side: a count is never
+  // printed with a leading plus. Both land on 'K' here because the frontend
+  // token only selects a suffix.
+  thousandsCount: 'K',
   index: 'index',
   absolute: '',
 };

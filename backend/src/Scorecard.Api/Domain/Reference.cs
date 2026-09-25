@@ -128,6 +128,24 @@ public class IndicatorSource
     /// <summary>Publication rhythm — drives the scheduler, not the scoring.</summary>
     public SyncCadence Cadence { get; set; } = SyncCadence.Monthly;
 
+    /// <summary>
+    /// Days from the period's START to the moment the provider actually
+    /// PUBLISHES it. Null falls back to the period end for the cadence.
+    ///
+    /// A property of the source, not of the cadence, which is the whole reason
+    /// it lives here. Two weekly feeds in this model publish on different
+    /// schedules: the CFTC's report is as of Tuesday and lands Friday (+3),
+    /// while FRED's jobless claims cover the week ending Saturday and land the
+    /// following Thursday (+5). One "weekly" rule cannot be right for both.
+    ///
+    /// This matters because the scoring loader ignores any release whose
+    /// ReleasedAt is still in the future. Stamping the CFTC report at Tuesday+6
+    /// hid every Friday print until the following Monday, so for three days a
+    /// week the COT board showed one number and the score was computed from the
+    /// week before it.
+    /// </summary>
+    public int? PublicationLagDays { get; set; }
+
     public bool IsEnabled { get; set; } = true;
 }
 

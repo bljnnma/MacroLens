@@ -35,6 +35,20 @@ public static partial class SeedData
 {
     public static readonly string[] Currencies = ["USD", "EUR", "GBP", "JPY", "AUD", "CHF", "CAD", "NZD"];
 
+    /// <summary>
+    /// The CFTC's report is AS OF Tuesday and published the following Friday at
+    /// 15:30 ET — three days, not the six a generic weekly period end assumes.
+    ///
+    /// Those three days were a real defect, not a rounding detail. The scoring
+    /// loader ignores a release whose ReleasedAt is still ahead of now, so a
+    /// Friday print stayed invisible to the engine until Monday while the COT
+    /// board, which reads the newest row outright, showed it immediately. For
+    /// three days every week the board and the score disagreed — on 2026-08-23
+    /// the board had NASDAQ at -12.1K and the engine scored -42.9K from the week
+    /// before.
+    /// </summary>
+    public const int CftcPublicationLagDays = 3;
+
     private static Guid Id(string key) => new(System.Security.Cryptography.MD5.HashData(
         System.Text.Encoding.UTF8.GetBytes(key)));
 
@@ -119,6 +133,16 @@ public static partial class SeedData
             L("NFP", "NFP"),
             L("Профайл v2-т LABOUR-аар солигдсон. Хүлээлттэй харьцуулах өгөгдөл үнэгүй байдаггүй тул оноололтод ашиглагдахгүй.",
               "Replaced by LABOUR in profile v2. Not scored: its signal lives in the surprise against consensus, which no free provider publishes.")),
+        // UsdScoped, like DXY and YIELD, and that is the whole design: initial
+        // claims exist only for the United States, so there is no differential to
+        // form. Reading it as a currency-scoped factor would score EURUSD off one
+        // leg and call the result a comparison. Scoped to the dollar, it says
+        // what it actually is — a reading on the US labour market, applied
+        // through each asset's own dollar exposure.
+        F(FactorCodes.Claims, 12, FactorCategory.Labour, FactorScope.UsdScoped,
+            L("Ажилгүйдлийн нэхэмжлэл", "Jobless claims"), L("CLAIMS", "CLAIMS"),
+            L("АНУ-ын долоо хоног тутмын анхны нэхэмжлэл, 4 долоо хоногийн дундажаар. Зөвхөн АНУ-ынх — валют хоорондын зөрүү биш, доллартай харьцах чиглэлээр нь хэрэглэгдэнэ. Буурах нь долларыг дэмжинэ.",
+              "US weekly initial claims, four-week average. United States only — not a currency differential; it applies through each asset's dollar exposure. Falling claims support the dollar.")),
         F(FactorCodes.Retail, 6, FactorCategory.Growth, FactorScope.CurrencyScoped,
             L("Жижиглэн худалдаа", "Retail sales"), L("Retail", "Retail"),
             L("Хэрэглэгчийн эрэлтийн шууд хэмжүүр.", "The most direct read on consumer demand.")),
@@ -220,6 +244,19 @@ public static partial class SeedData
         I("UNEMPLOYMENT", FactorCodes.Labour, FactorCategory.Labour, -1, IndicatorUnit.PercentagePoints, 0.10m, 0.30m, 150, Impact.Medium,
             L("Ажилгүйдлийн түвшин", "Unemployment Rate"),
             L("Ажилгүйчүүдийн эзлэх хувь.", "Share of the labour force out of work.")),
+        // Falling claims mean a tightening labour market, so this inverts — the
+        // same CurrencyDirection mechanism UNEMPLOYMENT uses, kept on the
+        // indicator rather than the profile so every market inherits it.
+        //
+        // MaxAgeDays 21, not 7: the report is weekly with a five-day lag, and US
+        // federal holidays push it further. 21 tolerates one missed week without
+        // letting a genuinely dead feed score. The lesson is DXY's — a weekly
+        // series given a weekly-sized window voids itself every weekend.
+        I("JOBLESS_CLAIMS", FactorCodes.Claims, FactorCategory.Labour, -1, IndicatorUnit.ThousandsCount, 8m, 25m, 21, Impact.High,
+            L("Ажилгүйдлийн анхны нэхэмжлэл (4 долоо хоногийн дундаж)",
+              "Initial Jobless Claims (4-week average)"),
+            L("АНУ-д долоо хоног бүр анх удаа тэтгэмж хүссэн хүний тоо, 4 долоо хоногийн хөдөлгөөнт дундажаар. Макро өгөгдлүүдээс хамгийн шуурхай нь — сар хүлээхгүй. Буурах нь хөдөлмөрийн зах зээл чангарч байгааг, өсөх нь суларч байгааг илтгэнэ.",
+              "How many people filed for unemployment benefits for the first time in the US, as a four-week moving average. The fastest macro reading there is — it does not wait for a month to close. Falling means a tightening labour market, rising means a loosening one.")),
         I("RETAIL_MOM", FactorCodes.Retail, FactorCategory.Growth, 1, IndicatorUnit.PercentagePoints, 0.20m, 0.50m, 60, Impact.Medium,
             L("Жижиглэн худалдаа (сараар)", "Retail Sales (MoM)"),
             L("Борлуулалтын сарын өөрчлөлт.", "Month-on-month change in retail sales.")),
@@ -318,7 +355,13 @@ public static partial class SeedData
         DataSource Provider,
         string ProviderSeriesId,
         SeriesTransform Transform,
-        SyncCadence Cadence);
+        SyncCadence Cadence,
+        /// <summary>
+        /// Days from period start to publication. Null uses the cadence's
+        /// period end — right for a monthly print, wrong for both of the weekly
+        /// feeds here, which publish on schedules of their own.
+        /// </summary>
+        int? PublicationLagDays = null);
 
     /// <summary>
     /// Every non-USD (indicator, currency) → provider mapping — the C3b scope.
@@ -367,6 +410,42 @@ public static partial class SeedData
         // New Zealand publishes CPI quarterly — hence the Q key and the cadence.
         new("CPI_YOY", "NZD", DataSource.Oecd, "cpi:NZL.Q", SeriesTransform.Level, SyncCadence.Quarterly),
 
+        // ── GDP: quarterly output growth, one OECD dataflow for seven ──
+        // USD stays on FRED (GDPC1 → PoP percent), the same split CPI uses: the
+        // BEA publishes weeks ahead of the OECD's copy, and both are already
+        // quarter-on-quarter percent so the units match across the differential.
+        //
+        // Area codes probed live 2026-08-14. The euro area is "EA" in this
+        // dataflow — NOT the "EA20" of the confidence datasets nor the "EA21" of
+        // Eurostat's HICP. Three aggregates, three spellings, one currency; a
+        // copied code from the block above would have returned an empty
+        // selection, which the client turns into "no records" rather than an
+        // error.
+        //
+        // Newest quarter at the probe: USA/EA/CAN 2026-Q2, the rest 2026-Q1.
+        // EA read +0.44% where Eurostat's namq_10_gdp read +0.4% for the same
+        // quarter — an independent publication of the same number.
+        new("GDP_QOQ", "EUR", DataSource.Oecd, "gdp:EA", SeriesTransform.Level, SyncCadence.Quarterly),
+        new("GDP_QOQ", "GBP", DataSource.Oecd, "gdp:GBR", SeriesTransform.Level, SyncCadence.Quarterly),
+        new("GDP_QOQ", "JPY", DataSource.Oecd, "gdp:JPN", SeriesTransform.Level, SyncCadence.Quarterly),
+        new("GDP_QOQ", "AUD", DataSource.Oecd, "gdp:AUS", SeriesTransform.Level, SyncCadence.Quarterly),
+        new("GDP_QOQ", "CAD", DataSource.Oecd, "gdp:CAN", SeriesTransform.Level, SyncCadence.Quarterly),
+        new("GDP_QOQ", "CHF", DataSource.Oecd, "gdp:CHE", SeriesTransform.Level, SyncCadence.Quarterly),
+        new("GDP_QOQ", "NZD", DataSource.Oecd, "gdp:NZL", SeriesTransform.Level, SyncCadence.Quarterly),
+
+        // ── CLAIMS: US initial jobless claims, the fastest labour reading ──
+        // IC4WSA, the four-week moving average, NOT the raw weekly ICSA. The
+        // weekly print swings on a single state's holiday processing; the average
+        // is what the release itself leads with and what the level component can
+        // rank without treating noise as a turn.
+        //
+        // Thousands, not Level: FRED ships this as PEOPLE (199,000), while the
+        // indicator's bands and label are written in thousands like every other
+        // headcount in the model. Caught by the first real sync — the fixture
+        // said 199 and the live feed said 199000, which is exactly the class of
+        // mismatch a fixture cannot catch on its own.
+        new("JOBLESS_CLAIMS", "USD", DataSource.Fred, "IC4WSA", SeriesTransform.Thousands, SyncCadence.Weekly, 5),
+
         // ── Labour: harmonised unemployment rate ──
         // The rate, not payrolls. Payrolls carry their signal in the surprise
         // against consensus, which no free provider publishes — the same wall
@@ -398,14 +477,14 @@ public static partial class SeedData
         // 2026-08-09. Exactness is load-bearing: the CFTC renames contracts and
         // leaves the old name serving frozen rows ("U.S. DOLLAR INDEX - ICE
         // FUTURES U.S." died 2022-02; "USD INDEX - ICE FUTURES U.S." is current).
-        new("COT_NET", "USD", DataSource.Cftc, "USD INDEX - ICE FUTURES U.S.", SeriesTransform.Level, SyncCadence.Weekly),
-        new("COT_NET", "EUR", DataSource.Cftc, "EURO FX - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
-        new("COT_NET", "GBP", DataSource.Cftc, "BRITISH POUND - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
-        new("COT_NET", "JPY", DataSource.Cftc, "JAPANESE YEN - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
-        new("COT_NET", "AUD", DataSource.Cftc, "AUSTRALIAN DOLLAR - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
-        new("COT_NET", "CAD", DataSource.Cftc, "CANADIAN DOLLAR - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
-        new("COT_NET", "CHF", DataSource.Cftc, "SWISS FRANC - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
-        new("COT_NET", "NZD", DataSource.Cftc, "NZ DOLLAR - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
+        new("COT_NET", "USD", DataSource.Cftc, "USD INDEX - ICE FUTURES U.S.", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
+        new("COT_NET", "EUR", DataSource.Cftc, "EURO FX - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
+        new("COT_NET", "GBP", DataSource.Cftc, "BRITISH POUND - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
+        new("COT_NET", "JPY", DataSource.Cftc, "JAPANESE YEN - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
+        new("COT_NET", "AUD", DataSource.Cftc, "AUSTRALIAN DOLLAR - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
+        new("COT_NET", "CAD", DataSource.Cftc, "CANADIAN DOLLAR - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
+        new("COT_NET", "CHF", DataSource.Cftc, "SWISS FRANC - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
+        new("COT_NET", "NZD", DataSource.Cftc, "NZ DOLLAR - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
 
         // ── Asset-level COT: the contract IS the asset, not a currency leg ──
         // Stored under the asset's SYMBOL as the currency key; the loader keys
@@ -413,8 +492,36 @@ public static partial class SeedData
         // currency, and PositioningContributor reads the symbol first. Probed
         // live 2026-08-10 — and the rename trap struck again: "E-MINI NASDAQ 100
         // STOCK INDEX" froze in 1999; the live contract is "NASDAQ MINI".
-        new("COT_NET", "XAUUSD", DataSource.Cftc, "GOLD - COMMODITY EXCHANGE INC.", SeriesTransform.Level, SyncCadence.Weekly),
-        new("COT_NET", "NASDAQ", DataSource.Cftc, "NASDAQ MINI - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly),
+        new("COT_NET", "XAUUSD", DataSource.Cftc, "GOLD - COMMODITY EXCHANGE INC.", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
+        // Probed live 2026-08-22: 451 weekly reports back to 2018-01-02, current
+        // to 2026-08-18. Full depth, unlike the WTI contracts, whose NYMEX
+        // benchmark was truncated by the same February 2022 rename event.
+        new("COT_NET", "XAGUSD", DataSource.Cftc, "SILVER - COMMODITY EXCHANGE INC.", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
+        // Moved off "NASDAQ MINI" to the consolidated series when SPX arrived,
+        // for two reasons. Depth: 607 weekly reports back to 2015 against the
+        // mini's 237, which the mini lost to the February 2022 rename. And
+        // comparability: the two index assets are ranked side by side on the
+        // board, so scoring one on a 4.5-year window and the other on 11.6 would
+        // make their percentiles mean different things.
+        //
+        // The consolidated series is a BROADER measure — the e-mini plus the
+        // micro on a common notional, not the e-mini alone. Probed 2026-08-23:
+        // the two agree closely on the two most recent weeks (-10.4K vs -12.1K,
+        // long share 47.07% vs 46.46%) but diverge on the third (-14.6K vs
+        // -35.0K). Same sign throughout; the gap is the micro contract, which is
+        // exactly the positioning the mini alone was missing.
+        new("COT_NET", "NASDAQ", DataSource.Cftc, "NASDAQ-100 Consolidated - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
+        // The rename trap for a third time, and the reason every name here is
+        // matched EXACTLY: "E-MINI S&P 500 STOCK INDEX" — the obvious guess, and
+        // the name every older reference uses — froze on 2022-02-01 and still
+        // answers with 370 rows of four-year-old positioning.
+        //
+        // "Consolidated" over the live "E-MINI S&P 500" because it spans that
+        // rename: 607 weekly reports back to 2015 against the e-mini's 237. The
+        // two agree on the current reading (-15.7K vs -10.6K, long share 48.6%
+        // vs 49.1%), which is what makes the deeper one safe to prefer — unlike
+        // crude oil, where the two candidate contracts disagreed on the SIGN.
+        new("COT_NET", "SPX", DataSource.Cftc, "S&P 500 Consolidated - CHICAGO MERCANTILE EXCHANGE", SeriesTransform.Level, SyncCadence.Weekly, CftcPublicationLagDays),
 
         // ── TREND: daily closes, keyed by asset symbol like asset-level COT ──
         // ECB reference rates are euro-quoted, so every non-euro pair is a Ratio
@@ -433,11 +540,20 @@ public static partial class SeedData
         new("TREND", "USDCAD", DataSource.Ecb, "D.CAD.EUR.SP00.A,D.USD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Daily),
         new("TREND", "USDCHF", DataSource.Ecb, "D.CHF.EUR.SP00.A,D.USD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Daily),
         new("TREND", "NASDAQ", DataSource.Fred, "NASDAQ100", SeriesTransform.Level, SyncCadence.Daily),
+        // FRED's SP500 keeps a rolling TEN YEARS — S&P restricts redistribution,
+        // so the series is truncated rather than discontinued. Ample for a
+        // 14-day average; the reason seasonality below uses a different source.
+        new("TREND", "SPX", DataSource.Fred, "SP500", SeriesTransform.Level, SyncCadence.Daily),
         // Gold reads GLD, a LABELLED PROXY — no free provider carries spot gold
         // history (see AlphaVantageClient for the probe trail and the measured
         // 0.9999 agreement on 14-day averages). Because the printed number is
         // roughly a tenth of spot, every surface that shows it names the source.
         new("TREND", "XAUUSD", DataSource.AlphaVantage, "GLD", SeriesTransform.Level, SyncCadence.Daily),
+        // SLV for the same reason GLD was accepted: a PHYSICALLY BACKED trust,
+        // so its price is the metal plus a slow fee drag rather than a futures
+        // roll. Only the 3d/14d crossover is read, and a constant drag cannot
+        // move a crossover. Current to 2026-08-21 at the probe.
+        new("TREND", "XAGUSD", DataSource.AlphaVantage, "SLV", SeriesTransform.Level, SyncCadence.Daily),
 
         // ── MONTHLY_CLOSE: two decades of month-end closes for /seasonality ──
         // Every provider here reaches back far enough to make a hit rate mean
@@ -455,7 +571,13 @@ public static partial class SeedData
         new("MONTHLY_CLOSE", "USDCAD", DataSource.Ecb, "M.CAD.EUR.SP00.A,M.USD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Monthly),
         new("MONTHLY_CLOSE", "USDCHF", DataSource.Ecb, "M.CHF.EUR.SP00.A,M.USD.EUR.SP00.A", SeriesTransform.Ratio, SyncCadence.Monthly),
         new("MONTHLY_CLOSE", "XAUUSD", DataSource.AlphaVantage, "monthly:GLD", SeriesTransform.Level, SyncCadence.Monthly),
+        new("MONTHLY_CLOSE", "XAGUSD", DataSource.AlphaVantage, "monthly:SLV", SeriesTransform.Level, SyncCadence.Monthly),
         new("MONTHLY_CLOSE", "NASDAQ", DataSource.Fred, "NASDAQ100", SeriesTransform.LevelMonthly, SyncCadence.Monthly),
+        // SPY, not FRED's SP500: the seasonality screen exists to show that a
+        // ten-year window manufactures patterns, so sourcing it FROM a ten-year
+        // window would be self-defeating. The ETF's monthly series reaches 1999
+        // (321 months) against SP500's 120.
+        new("MONTHLY_CLOSE", "SPX", DataSource.AlphaVantage, "monthly:SPY", SeriesTransform.Level, SyncCadence.Monthly),
         new("MONTHLY_CLOSE", "DXY", DataSource.Fred, "DTWEXBGS", SeriesTransform.LevelMonthly, SyncCadence.Monthly)
     ];
 
@@ -488,6 +610,10 @@ public static partial class SeedData
     public static List<Asset> Assets() =>
     [
         A("XAUUSD", Market.Metals, 1, L("Алт", "Gold"), ("USD", -1)),
+        // Silver joins Metals with no profile change: its macro drivers ARE
+        // gold's — real yields, the dollar, policy rates and inflation — which
+        // is the whole reason a market-level profile exists.
+        A("XAGUSD", Market.Metals, 11, L("Мөнгө", "Silver"), ("USD", -1)),
         A("EURUSD", Market.Forex, 2, L("Евро / АНУ доллар", "Euro / US Dollar"), ("EUR", 1), ("USD", -1)),
         A("GBPUSD", Market.Forex, 3, L("Фунт / АНУ доллар", "British Pound / US Dollar"), ("GBP", 1), ("USD", -1)),
         A("USDJPY", Market.Forex, 4, L("АНУ доллар / Иен", "US Dollar / Japanese Yen"), ("USD", 1), ("JPY", -1)),
@@ -498,7 +624,8 @@ public static partial class SeedData
         A("DXY", Market.DollarIndex, 9, L("АНУ долларын индекс", "US Dollar Index"), ("USD", 1)),
         // Exposure here means "which economy drives this", not "quote currency" —
         // the Index profile's polarity carries the sign.
-        A("NASDAQ", Market.Indices, 10, L("Nasdaq 100", "Nasdaq 100"), ("USD", 1))
+        A("NASDAQ", Market.Indices, 10, L("Nasdaq 100", "Nasdaq 100"), ("USD", 1)),
+        A("SPX", Market.Indices, 12, L("S&P 500", "S&P 500"), ("USD", 1)),
     ];
 
     private static Asset A(string symbol, Market market, int order, LocalizedText name,

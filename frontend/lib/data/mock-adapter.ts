@@ -13,6 +13,7 @@ import { INDICATOR_BY_FACTOR } from '@/lib/mock/indicators';
 import { getCotBoard, getCotDetail } from '@/lib/mock/cot';
 import { getTrendBoard, getTrendDetail } from '@/lib/mock/trend';
 import { getSeasonalityBoard, getSeasonalityDetail } from '@/lib/mock/seasonality';
+import { arrangeFactors } from '@/lib/heatmap/groups';
 import { t as tx } from '@/lib/localized';
 import type { Locale, Market } from '@/lib/mock/types';
 import type {
@@ -86,11 +87,14 @@ export function mockTrendDetail(symbol: string) {
 export function mockHeatmap(locale: Locale, limit?: number, market?: Market): HeatmapView {
   const data = getHeatmap(limit, market);
   return {
-    factors: data.factors.map((f) => ({
+    // Arranged here so the offline path honours the same contract the API
+    // does: a category's columns arrive contiguous, ready to be spanned.
+    factors: arrangeFactors(data.factors).map((f) => ({
       code: f.code,
       name: tx(f.name, locale),
       shortName: tx(f.shortName, locale),
       displayOrder: f.displayOrder,
+      category: f.category,
     })),
     rows: data.rows.map((r) => ({
       symbol: r.symbol,

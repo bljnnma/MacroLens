@@ -43,6 +43,10 @@
   --color-cell-fg-n2: var(--cell-fg-n2);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Headings. Inter sits second, not the system stack: if Montserrat ever
+     fails to load, a heading in Inter is invisible degradation, while a
+     heading in Segoe/Arial next to Inter body text reads as a bug. */
+  --font-heading: var(--font-montserrat), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono-jb), ui-monospace, monospace;
 
   --radius-card: 12px;
@@ -74,17 +78,26 @@
   --warn: #b45309;
 
   /* Heatmap inverts: light fills carrying dark text, so cell contrast holds. */
-  --cell-p2: #a7f3d0;
-  --cell-p1: #d1fae5;
+  /* TradingView's candle pair (#26a69a up, #ef5350 down), identical in both
+     themes because TV's own candles are. ±2 is the solid candle colour; ±1 the
+     same hue tinted toward the surface so the family reads as one. Cell text
+     is DARK on the solid bands — white on #26a69a measures 3.0:1 and fails on
+     the printed number, which is the part that must stay legible. */
+  /* The solid bands are the candle hues softened ~15% toward white: on a
+     light surface the raw #26a69a/#ef5350 read as alarm buttons. Dark keeps
+     the exact TV values — a vivid cell on a dark canvas is the look asked
+     for; the same cell on white was a step too loud. */
+  --cell-p2: #47b3a9;
+  --cell-p1: #c8e9e5;
   --cell-0: #f4f4f5;
-  --cell-n1: #ffe4e6;
-  --cell-n2: #fecdd3;
+  --cell-n1: #fbd7d6;
+  --cell-n2: #f16d6a;
 
-  --cell-fg-p2: #065f46;
-  --cell-fg-p1: #047857;
+  --cell-fg-p2: #04211f;
+  --cell-fg-p1: #0d5f57;
   --cell-fg-0: #71717a;
-  --cell-fg-n1: #be123c;
-  --cell-fg-n2: #9f1239;
+  --cell-fg-n1: #ab2f2c;
+  --cell-fg-n2: #3a0d0c;
 }
 
 /* --- Dark ---------------------------------------------------------------- */
@@ -113,17 +126,20 @@
     --accent: #3b82f6;
     --warn: #f59e0b;
 
-    --cell-p2: #065f46;
-    --cell-p1: #05372b;
+    /* Same TradingView candle hues as light — that is the point. ±1 tints
+       lean toward the dark surface; ±2 text stays dark for the same contrast
+       reason as light. */
+    --cell-p2: #26a69a;
+    --cell-p1: #16443f;
     --cell-0: #18181b;
-    --cell-n1: #4c0519;
-    --cell-n2: #881337;
+    --cell-n1: #542422;
+    --cell-n2: #ef5350;
 
-    --cell-fg-p2: #6ee7b7;
-    --cell-fg-p1: #34d399;
+    --cell-fg-p2: #04211f;
+    --cell-fg-p1: #53d4c6;
     --cell-fg-0: #71717a;
-    --cell-fg-n1: #fb7185;
-    --cell-fg-n2: #fda4af;
+    --cell-fg-n1: #f89b97;
+    --cell-fg-n2: #3a0d0c;
   }
 }
 
@@ -148,17 +164,19 @@
   --accent: #3b82f6;
   --warn: #f59e0b;
 
-  --cell-p2: #065f46;
-  --cell-p1: #05372b;
+  /* Mirrors the media-query dark block above — the toggle must win in both
+     directions. TradingView candle hues, dark text on the solid bands. */
+  --cell-p2: #26a69a;
+  --cell-p1: #16443f;
   --cell-0: #18181b;
-  --cell-n1: #4c0519;
-  --cell-n2: #881337;
+  --cell-n1: #542422;
+  --cell-n2: #ef5350;
 
-  --cell-fg-p2: #6ee7b7;
-  --cell-fg-p1: #34d399;
+  --cell-fg-p2: #04211f;
+  --cell-fg-p1: #53d4c6;
   --cell-fg-0: #71717a;
-  --cell-fg-n1: #fb7185;
-  --cell-fg-n2: #fda4af;
+  --cell-fg-n1: #f89b97;
+  --cell-fg-n2: #3a0d0c;
 }
 
 @layer base {

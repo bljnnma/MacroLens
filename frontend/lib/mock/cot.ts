@@ -16,7 +16,7 @@ const LATEST: Record<string, number> = {
   USD: -12.4, EUR: 48.2, GBP: 31.5, JPY: 62.8,
   AUD: 3.1, CHF: -18.6, CAD: -22.4, NZD: -1.2,
   // Asset-level contracts, mirroring the backend fixture table.
-  XAUUSD: 186.3, NASDAQ: -14.6,
+  XAUUSD: 186.3, NASDAQ: -14.6, XAGUSD: 23.6, SPX: -15.7,
 };
 
 /** Matches the backend's scoring window: five years of weekly reports. */
@@ -91,7 +91,7 @@ function buildCurrency(code: string, latest: number): CotCurrencyView {
 const GROSS: Record<string, number> = {
   USD: 60_000, EUR: 480_000, GBP: 190_000, JPY: 240_000,
   AUD: 160_000, CHF: 90_000, CAD: 190_000, NZD: 60_000,
-  XAUUSD: 420_000, NASDAQ: 115_000,
+  XAUUSD: 420_000, NASDAQ: 115_000, XAGUSD: 53_000, SPX: 560_000,
 };
 
 /**
