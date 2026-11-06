@@ -108,30 +108,30 @@ public static partial class SeedData
     [
         F(FactorCodes.Rate, 1, FactorCategory.Policy, FactorScope.CurrencyScoped,
             L("Бодлогын хүү", "Policy rate"), L("Хүү", "Rate"),
-            L("Төв банкны бодлогын хүүгийн түвшин ба чиглэл.", "Central bank policy rate level and direction.")),
+            L("Төв банкны бодлогын хүү болон түүний өөрчлөлтийн чиглэл.", "Central bank policy rate level and direction.")),
         F(FactorCodes.Cpi, 2, FactorCategory.Inflation, FactorScope.CurrencyScoped,
             L("Инфляци", "Inflation"), L("CPI", "CPI"),
             L("Хэрэглээний үнийн индекс.", "Consumer price index.")),
         F(FactorCodes.Gdp, 3, FactorCategory.Growth, FactorScope.CurrencyScoped,
             L("ДНБ-ий өсөлт", "GDP growth"), L("GDP", "GDP"),
-            L("Улирлын нийт бүтээгдэхүүний өсөлт.", "Quarter-on-quarter output growth.")),
+            L("ДНБ өмнөх улирлаас хэрхэн өөрчлөгдсөнийг харуулна.", "Quarter-on-quarter output growth.")),
         F(FactorCodes.Pmi, 4, FactorCategory.Growth, FactorScope.CurrencyScoped,
-            L("Худалдан авагчийн индекс", "PMI"), L("PMI", "PMI"),
-            L("50-аас дээш бол тэлэлт.", "Above 50 signals expansion.")),
+            L("PMI", "PMI"), L("PMI", "PMI"),
+            L("PMI 50-аас дээш бол бизнесийн идэвх нэмэгдэж, доош бол буурч байгааг илтгэнэ.", "Above 50 signals expansion.")),
         // LABOUR, not NFP: the factor is scored from the harmonised unemployment
         // rate for every currency, and a heatmap column reading "NFP" above a
         // 6.3% figure would look like a payrolls number.
         F(FactorCodes.Labour, 5, FactorCategory.Labour, FactorScope.CurrencyScoped,
             L("Хөдөлмөрийн зах зээл", "Labour market"), L("LABOUR", "LABOUR"),
-            L("Ажилгүйдлийн түвшин. Өсөх нь валютыг сулруулна.",
+            L("Ажилгүйдлийн түвшин өсөх нь валютын үнэлгээнд сөргөөр нөлөөлнө.",
               "Unemployment rate. A rising rate weakens the currency.")),
 
         // Retired in profile v2 but still present: historical factor rows are
         // stamped NFP and the catalogue must keep explaining what they were.
         F(FactorCodes.Nfp, 50, FactorCategory.Labour, FactorScope.CurrencyScoped,
-            L("Хөдөө аж ахуйн бус ажлын байр (хуучирсан)", "Non-Farm Payrolls (retired)"),
+            L("Non-Farm Payrolls (ашиглахаа больсон)", "Non-Farm Payrolls (retired)"),
             L("NFP", "NFP"),
-            L("Профайл v2-т LABOUR-аар солигдсон. Хүлээлттэй харьцуулах өгөгдөл үнэгүй байдаггүй тул оноололтод ашиглагдахгүй.",
+            L("Үнэлгээний профайл v2-оос LABOUR хүчин зүйлээр сольсон. Одоогийн онооны тооцоонд ашиглахгүй.",
               "Replaced by LABOUR in profile v2. Not scored: its signal lives in the surprise against consensus, which no free provider publishes.")),
         // UsdScoped, like DXY and YIELD, and that is the whole design: initial
         // claims exist only for the United States, so there is no differential to
@@ -140,22 +140,22 @@ public static partial class SeedData
         // what it actually is — a reading on the US labour market, applied
         // through each asset's own dollar exposure.
         F(FactorCodes.Claims, 12, FactorCategory.Labour, FactorScope.UsdScoped,
-            L("Ажилгүйдлийн нэхэмжлэл", "Jobless claims"), L("CLAIMS", "CLAIMS"),
-            L("АНУ-ын долоо хоног тутмын анхны нэхэмжлэл, 4 долоо хоногийн дундажаар. Зөвхөн АНУ-ынх — валют хоорондын зөрүү биш, доллартай харьцах чиглэлээр нь хэрэглэгдэнэ. Буурах нь долларыг дэмжинэ.",
+            L("Jobless claims", "Jobless claims"), L("CLAIMS", "CLAIMS"),
+            L("АНУ-д анх удаа ажилгүйдлийн тэтгэмж хүссэн өргөдлийн тоог 4 долоо хоногийн дунджаар харуулна. Хөрөнгө бүрийн USD-тай хамаарлыг ашиглан оноо тооцно. Өргөдлийн тоо буурах нь USD-ийн үнэлгээнд эерэг нөлөөтэй.",
               "US weekly initial claims, four-week average. United States only — not a currency differential; it applies through each asset's dollar exposure. Falling claims support the dollar.")),
         F(FactorCodes.Retail, 6, FactorCategory.Growth, FactorScope.CurrencyScoped,
             L("Жижиглэн худалдаа", "Retail sales"), L("Retail", "Retail"),
             L("Хэрэглэгчийн эрэлтийн шууд хэмжүүр.", "The most direct read on consumer demand.")),
         F(FactorCodes.Dxy, 7, FactorCategory.Sentiment, FactorScope.UsdScoped,
             L("Долларын хүч", "Dollar strength"), L("DXY", "DXY"),
-            L("Долларын индексийн 1 жилийн хуваарилалт дахь байрлал. Fed-ийн өргөн индексээр хэмжинэ — арилжааны платформ дээрх ICE DXY-тэй тоо нь таарахгүй.",
+            L("Fed-ийн өргөн долларын индексийг сүүлийн нэг жилийн түүхтэй нь percentile-аар харьцуулна. Энэ индексийн сагс, суурь нь ICE DXY-ээс өөр тул тоон утгууд нь ялгаатай.",
               "Where the dollar sits in its one-year distribution, measured on the Fed's broad index — the number will not match the ICE DXY on a trading platform.")),
         F(FactorCodes.Yield, 8, FactorCategory.Policy, FactorScope.UsdScoped,
             L("Бодит өгөөж", "Real yield"), L("Yield", "Yield"),
             L("АНУ-ын 10 жилийн бодит өгөөж.", "US 10-year real yield.")),
         F(FactorCodes.Cot, 9, FactorCategory.Positioning, FactorScope.CurrencyScoped,
-            L("Позиц байрлал (COT)", "Positioning (COT)"), L("COT", "COT"),
-            L("CFTC-ийн спекулятив цэвэр позиц. Эдийн засгийн мэдээлэл биш.",
+            L("COT Positioning", "Positioning (COT)"), L("COT", "COT"),
+            L("CFTC тайлан дахь non-commercial оролцогчдын Net position буюу Long ба Short гэрээний зөрүү.",
               "Net speculative positioning from the CFTC report. Not an economic release.")),
         // UsdScoped is a white lie with a purpose: the scope's only two consumers
         // are the differential (which this factor never enters — the contributor
@@ -168,11 +168,11 @@ public static partial class SeedData
         // scheduling and provenance machinery as everything else.
         F(FactorCodes.Season, 11, FactorCategory.Technical, FactorScope.UsdScoped,
             L("Улирлын хандлага", "Seasonality"), L("SEASON", "SEASON"),
-            L("Сарын хаалтын урт түүх. Оноололд ОРДОГГҮЙ: өнгөрсөн 5 сарууд сул байсан гэдэг баримт, харин ирэх 5 сар сул байна гэдэг таамаг — сүүлийнхийг энэ платформ хийхгүй.",
+            L("Сарын хаалтын үнээр улирлын хандлагыг харьцуулна. Өмнөх жилүүдийн хандлага давтагдах баталгаа байхгүй тул макро оноонд оруулдаггүй.",
               "Long history of month-end closes. NOT scored: that past Mays were weak is a fact, while a claim that the next May will be weak is a forecast — which this platform does not make.")),
         F(FactorCodes.Trend, 10, FactorCategory.Technical, FactorScope.UsdScoped,
-            L("Үнийн чиг хандлага", "Price trend"), L("TREND", "TREND"),
-            L("3 ба 14 хоногийн хөдөлгөөнт дундажийн байрлал. Урьдчилсан таамаг биш — үнэ хоёр долоо хоногийн дундажаасаа аль талд байгааг л тэмдэглэнэ.",
+            L("Үнийн тренд", "Price trend"), L("TREND", "TREND"),
+            L("3 ба 14 өдрийн SMA-ийн байрлал, 14 өдрийн SMA-ийн чиглэлээр үнийн трендийг үнэлнэ.",
               "Where the 3-day average sits against the 14-day. Not a forecast — a statement of which side of its two-week average price has been."))
     ];
 
@@ -217,21 +217,21 @@ public static partial class SeedData
         // monthly print is tolerated longer than it should be — MaxAgeDays lives
         // on the indicator, so it cannot yet differ per currency.
         I("CPI_YOY", FactorCodes.Cpi, FactorCategory.Inflation, 1, IndicatorUnit.PercentagePoints, 0.10m, 0.30m, 130, Impact.High,
-            L("Хэрэглээний үнийн индекс (жилээр)", "Consumer Price Index (YoY)"),
-            L("Барааны сагсны жилийн үнийн өөрчлөлт.", "Year-on-year change in a basket of goods.")),
+            L("Хэрэглээний үнийн индекс (YoY)", "Consumer Price Index (YoY)"),
+            L("Хэрэглээний сагсны үнэ өмнөх оны мөн үеэс хэрхэн өөрчлөгдсөнийг харуулна.", "Year-on-year change in a basket of goods.")),
         I("GDP_QOQ", FactorCodes.Gdp, FactorCategory.Growth, 1, IndicatorUnit.PercentagePoints, 0.20m, 0.60m, 130, Impact.High,
             L("ДНБ-ий улирлын өсөлт", "GDP (QoQ)"),
             L("Өмнөх улиралтай харьцуулсан өөрчлөлт.", "Change against the previous quarter.")),
         I("PMI_MFG", FactorCodes.Pmi, FactorCategory.Growth, 1, IndicatorUnit.Index, 0.50m, 1.50m, 60, Impact.High,
-            L("Үйлдвэрлэлийн идэвхийн орлуулагч (PMI Proxy)", "Manufacturing Activity Proxy (PMI Proxy)"),
-            L("ISM-ийн PMI нь лицензтэй тул нээлттэй эх сурвалжид байдаггүй. Үүний оронд Нью-Йорк болон Даллас дахь Холбооны Нөөцийн бүсийн үйлдвэрлэлийн судалгааны дундажийг ашиглана. Энэ нь ойролцоо утга бөгөөд жинхэнэ PMI биш.",
+            L("Үйлдвэрлэлийн идэвх (PMI proxy)", "Manufacturing Activity Proxy (PMI Proxy)"),
+            L("ISM PMI-ийн оронд Нью-Йорк, Далласын Fed-ийн үйлдвэрлэлийн судалгааны дунджийг ашигладаг. Энэ нь үйлдвэрлэлийн идэвхийг төлөөлөх proxy үзүүлэлт бөгөөд ISM PMI-тэй ижил хэмжүүр биш.",
               "ISM's PMI is licensed and not redistributable, so this blends the New York and Dallas Fed regional manufacturing surveys instead. It is a proxy for the same signal, not the PMI itself.")),
         I("NFP", FactorCodes.Nfp, FactorCategory.Labour, 1, IndicatorUnit.Thousands, 25m, 75m, 60, Impact.High,
             L("Хөдөө аж ахуйн бус ажлын байр", "Non-Farm Payrolls"),
             L("АНУ-ын сарын ажлын байрны өөрчлөлт.", "Monthly US payroll change.")),
         I("EMPLOY_CHANGE", FactorCodes.Labour, FactorCategory.Labour, 1, IndicatorUnit.Thousands, 10m, 30m, 60, Impact.Medium,
             L("Хөдөлмөр эрхлэлтийн өөрчлөлт", "Employment Change"),
-            L("АНУ-аас бусад валютын ажлын байрны өөрчлөлт.", "Employment change outside the US.")),
+            L("АНУ-аас бусад эдийн засгийн ажил эрхлэлтийн өөрчлөлт.", "Employment change outside the US.")),
         // Higher unemployment weakens a currency, so this one inverts.
         //
         // 150 days, not 60: after the labour integration this indicator serves
@@ -243,7 +243,7 @@ public static partial class SeedData
         // for a genuinely dead feed; MaxAgeDays only decides usability.
         I("UNEMPLOYMENT", FactorCodes.Labour, FactorCategory.Labour, -1, IndicatorUnit.PercentagePoints, 0.10m, 0.30m, 150, Impact.Medium,
             L("Ажилгүйдлийн түвшин", "Unemployment Rate"),
-            L("Ажилгүйчүүдийн эзлэх хувь.", "Share of the labour force out of work.")),
+            L("Ажиллах хүчинд ажилгүй иргэдийн эзлэх хувь.", "Share of the labour force out of work.")),
         // Falling claims mean a tightening labour market, so this inverts — the
         // same CurrencyDirection mechanism UNEMPLOYMENT uses, kept on the
         // indicator rather than the profile so every market inherits it.
@@ -253,19 +253,19 @@ public static partial class SeedData
         // letting a genuinely dead feed score. The lesson is DXY's — a weekly
         // series given a weekly-sized window voids itself every weekend.
         I("JOBLESS_CLAIMS", FactorCodes.Claims, FactorCategory.Labour, -1, IndicatorUnit.ThousandsCount, 8m, 25m, 21, Impact.High,
-            L("Ажилгүйдлийн анхны нэхэмжлэл (4 долоо хоногийн дундаж)",
+            L("Initial jobless claims (4 долоо хоногийн дундаж)",
               "Initial Jobless Claims (4-week average)"),
-            L("АНУ-д долоо хоног бүр анх удаа тэтгэмж хүссэн хүний тоо, 4 долоо хоногийн хөдөлгөөнт дундажаар. Макро өгөгдлүүдээс хамгийн шуурхай нь — сар хүлээхгүй. Буурах нь хөдөлмөрийн зах зээл чангарч байгааг, өсөх нь суларч байгааг илтгэнэ.",
+            L("АНУ-д анх удаа ажилгүйдлийн тэтгэмж хүссэн өргөдлийн тооны 4 долоо хоногийн дундаж. Долоо хоног бүр шинэчлэгдэнэ. Өргөдлийн тоо буурах нь хөдөлмөрийн зах зээл сайжирч, өсөх нь суларч байгааг илтгэнэ.",
               "How many people filed for unemployment benefits for the first time in the US, as a four-week moving average. The fastest macro reading there is — it does not wait for a month to close. Falling means a tightening labour market, rising means a loosening one.")),
         I("RETAIL_MOM", FactorCodes.Retail, FactorCategory.Growth, 1, IndicatorUnit.PercentagePoints, 0.20m, 0.50m, 60, Impact.Medium,
-            L("Жижиглэн худалдаа (сараар)", "Retail Sales (MoM)"),
+            L("Жижиглэн худалдаа (MoM)", "Retail Sales (MoM)"),
             L("Борлуулалтын сарын өөрчлөлт.", "Month-on-month change in retail sales.")),
         // MaxAgeDays 30, not tighter: the report is weekly with a 3-day
         // publication lag, and US federal holidays slip it further. 30 tolerates
         // one missed report; the scheduler's overdue flag catches a dead feed.
         I("COT_NET", FactorCodes.Cot, FactorCategory.Positioning, 1, IndicatorUnit.Thousands, 2.0m, 15.0m, 30, Impact.Medium,
-            L("COT цэвэр позиц", "COT Net Positioning"),
-            L("CFTC-ийн долоо хоног тутмын тайлан: спекулятив (non-commercial) урт ба богино позицын зөрүү, мянган гэрээгээр. USD нь ICE долларын индексийн гэрээгээр хэмжигдэнэ.",
+            L("COT Net position", "COT Net Positioning"),
+            L("CFTC-ийн долоо хоног тутмын тайлан дахь non-commercial оролцогчдын Long гэрээнээс Short гэрээг хассан дүн, мянган гэрээгээр. USD-ийн хувьд ICE Dollar Index гэрээг ашиглана.",
               "The CFTC's weekly report: net non-commercial (speculative) longs minus shorts, in thousands of contracts. USD reads through the ICE dollar index contract.")),
         // MaxAgeDays 6: ECB publishes every TARGET2 business day, so Friday's
         // rate must survive the weekend plus a Monday holiday. FRED's NASDAQ100
@@ -275,19 +275,19 @@ public static partial class SeedData
         // the window only governs whether /seasonality calls its data current.
         I("MONTHLY_CLOSE", FactorCodes.Season, FactorCategory.Technical, 1, IndicatorUnit.Absolute, 0m, 0m, 45, Impact.Low,
             L("Сарын хаалтын үнэ", "Month-end close"),
-            L("Улирлын хандлагын түүхий эд. Хосын ханш ECB-ийн сарын лавлагаа ханшаас, алт Alpha Vantage-ийн сарын цувралаас, индексүүд FRED-ээс.",
+            L("Улирлын хандлагыг тооцох сарын үнийн өгөгдөл. Валютын хосуудад ECB-ийн ханш, бусад хөрөнгөд тохируулсан эх сурвалжийн сарын үнийг ашиглана.",
               "The raw material of the seasonality view. Pair quotes from the ECB's monthly reference rates, gold from Alpha Vantage's monthly series, indices from FRED.")),
         I("TREND", FactorCodes.Trend, FactorCategory.Technical, 1, IndicatorUnit.Absolute, 0m, 0m, 6, Impact.Medium,
             L("Өдрийн хаалтын үнэ", "Daily close"),
-            L("Хосын ханш ECB-ийн өдрийн лавлагаа ханшаас (кроссыг харьцаагаар), Nasdaq нь FRED-ээс. Чиг хандлагын тооцооны түүхий эд.",
+            L("Үнийн трендийг тооцох өдрийн өгөгдөл. Валютын хосуудын ханшийг ECB-ийн лавлах ханшаас гаргаж, бусад хөрөнгийн үнийг тохируулсан эх сурвалжаас авна.",
               "Pair quotes from the ECB's daily reference rates (crosses by ratio), Nasdaq from FRED. The raw material of the trend factor.")),
         I("DXY_INDEX", FactorCodes.Dxy, FactorCategory.Sentiment, 1, IndicatorUnit.Index, 0m, 0m, 5, Impact.Medium,
             L("АНУ долларын өргөн индекс (Fed)", "US Dollar Index (Fed broad)"),
-            L("Холбооны нөөцийн банкны худалдаагаар жинлэсэн индекс, 2006 он = 100. ICE DXY биш.",
+            L("Fed-ийн худалдааны жингээр тооцсон өргөн долларын индекс. Суурь: 2006 он = 100. ICE DXY-ээс өөр сагс, суурьтай.",
               "The Federal Reserve's broad trade-weighted index, 2006 = 100. Not the ICE DXY.")),
         I("US10Y_REAL", FactorCodes.Yield, FactorCategory.Policy, 1, IndicatorUnit.Percent, 0m, 0m, 5, Impact.High,
             L("АНУ-ын 10 жилийн бодит өгөөж", "US 10Y Real Yield"),
-            L("Нэрлэсэн өгөөжөөс инфляцийн хүлээлтийг хассан утга.", "Nominal yield minus breakeven inflation."))
+            L("Нэрлэсэн өгөөжөөс breakeven инфляцийг хассан утга.", "Nominal yield minus breakeven inflation."))
     ];
 
     private static Indicator I(string code, string factorCode, FactorCategory cat, short direction,
@@ -686,9 +686,9 @@ public static partial class SeedData
             // identical either way, but the number is not, and a reader comparing
             // it to their own chart would conclude the data is broken.
             Name = L("АНУ долларын өргөн индекс (Fed)", "US Dollar Index (Fed broad)"),
-            ScaleNote = L("Fed өргөн", "Fed broad"),
+            ScaleNote = L("Fed broad index", "Fed broad"),
             Description = L(
-                "Холбооны нөөцийн банкны худалдаагаар жинлэсэн өргөн долларын индекс, 2006 он = 100. Арилжааны платформ дээрх ICE DXY (~99) нь өөр сагс, өөр суурьтай тул тоо нь таарахгүй. Оноо нь хувийн зэргээр тооцогддог тул масштабаас хамаарахгүй.",
+                "Fed-ийн худалдааны жингээр тооцсон өргөн долларын индекс. Суурь: 2006 он = 100. ICE DXY-ээс өөр сагс, суурьтай тул тоог нь шууд харьцуулахгүй. Оноог өөрийн түүхэнд эзлэх percentile-аар тооцно.",
                 "The Federal Reserve's broad trade-weighted dollar index, 2006 = 100. The ICE DXY on a trading platform (~99) uses a different basket and base, so the numbers do not match. Scoring is by percentile and therefore scale-invariant.")
         },
         new()
@@ -704,7 +704,7 @@ public static partial class SeedData
             // the nominal-minus-breakeven derivation from scoring-spec.md §4.3.
             ProviderSeriesId = "DFII10",
             Name = L("АНУ-ын 10 жилийн бодит өгөөж", "US 10Y Real Yield"),
-            Description = L("Импортын үед тооцоолж хадгална.", "Computed at ingestion and stored.")
+            Description = L("Өгөгдөл татах үед нэрлэсэн өгөөжөөс breakeven инфляцийг хасаж тооцно.", "Computed at ingestion and stored.")
         }
     ];
 }

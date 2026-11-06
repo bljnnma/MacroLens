@@ -53,13 +53,12 @@ public static class Labels
         var n = snapshot.History.Count;
 
         return (
-            $"{actual} · {n} уншилтын {percentile}-р хувиар (өмнөх {previous})",
+            $"{actual} · {n} утгын percentile: {percentile} (өмнөх {previous})",
             $"{actual} · {Ordinal(percentile)} percentile of {n} readings (prev. {previous})");
     }
 
     /// <summary>
-    /// English ordinal suffix. Mongolian needs none — "-р" is invariant — which
-    /// is why this only wraps the English half.
+    /// English ordinal suffix, used only by the English label templates.
     /// </summary>
     internal static string Ordinal(int n)
     {
@@ -84,11 +83,11 @@ public static class Labels
         var gap = actual - policy.InflationTarget;
 
         var side = Math.Abs(gap) <= policy.ToleranceBand
-            ? ("зорилтдоо", "at target")
+            ? ("зорилтот түвшинд", "at target")
             : gap > 0
-                ? ($"зорилтоос {Math.Abs(gap).ToString("0.0", Inv)}пп дээгүүр",
+                ? ($"зорилтоос {Math.Abs(gap).ToString("0.0", Inv)} нэгж хувиар дээгүүр",
                    $"{Math.Abs(gap).ToString("0.0", Inv)}pp above target")
-                : ($"зорилтоос {Math.Abs(gap).ToString("0.0", Inv)}пп доогуур",
+                : ($"зорилтоос {Math.Abs(gap).ToString("0.0", Inv)} нэгж хувиар доогуур",
                    $"{Math.Abs(gap).ToString("0.0", Inv)}pp below target");
 
         if (previous is not { } prior)
@@ -102,7 +101,7 @@ public static class Labels
         var trend = move switch
         {
             0m => ("өөрчлөлтгүй", "unchanged"),
-            < 0m => ("зорилт руу ойртож байна", "converging"),
+            < 0m => ("зорилтот түвшинд ойртож байна", "converging"),
             _ => ("зорилтоос холдож байна", "diverging")
         };
 
@@ -122,8 +121,8 @@ public static class Labels
 
         var bp = Math.Abs((actual - prev) * 100m).ToString("0", Inv);
         return actual > prev
-            ? ($"{level} · {bp}bp өсгөв", $"{level} · hiked {bp}bp")
-            : ($"{level} · {bp}bp бууруулав", $"{level} · cut {bp}bp");
+            ? ($"{level} · {bp} bp-ээр нэмэгдсэн", $"{level} · hiked {bp}bp")
+            : ($"{level} · {bp} bp-ээр буурсан", $"{level} · cut {bp}bp");
     }
 
     public static (string Mn, string En) Series(decimal value, decimal percentile, MarketSeries series)
@@ -137,7 +136,7 @@ public static class Labels
         var mn = string.IsNullOrEmpty(series.ScaleNote.Mn) ? v : $"{v} ({series.ScaleNote.Mn})";
         var en = string.IsNullOrEmpty(series.ScaleNote.En) ? v : $"{v} ({series.ScaleNote.En})";
 
-        return ($"{mn} · 1 жилийн {p}-р хувиар", $"{en} · {Ordinal(p)} percentile of 1Y");
+        return ($"{mn} · 1 жилийн percentile: {p}", $"{en} · {Ordinal(p)} percentile of 1Y");
     }
 }
 
@@ -163,7 +162,7 @@ public static class Explanations
     };
 
     public const string UnavailableMn =
-        "Өгөгдөл байхгүй эсвэл хэт хуучирсан тул энэ хүчин зүйл тооцоололд ороогүй. Хамралтын хувь буурсан.";
+        "Өгөгдөл байхгүй эсвэл хэт хуучирсан тул энэ хүчин зүйл тооцоололд ороогүй. Үүнээс шалтгаалан өгөгдлийн бүрдэлт буурсан.";
 
     public const string UnavailableEn =
         "No usable data for this factor, so it was excluded from the calculation. Coverage is reduced accordingly.";
@@ -177,7 +176,7 @@ public static class Explanations
         decimal contribution)
     {
         var n = evaluation.Normalized;
-        var tailMn = $"Хэвийн оноо {Signed(n)} · жин {weight.ToString("0.##", Inv)} · нөлөөлөл {Signed(contribution)}.";
+        var tailMn = $"Normalized score {Signed(n)} · жин {weight.ToString("0.##", Inv)} · оноонд үзүүлэх нөлөө {Signed(contribution)}.";
         var tailEn = $"Normalized {Signed(n)} · weight {weight.ToString("0.##", Inv)} · contribution {Signed(contribution)}.";
 
         if (evaluation.Readings.Count == 2)
@@ -188,7 +187,7 @@ public static class Explanations
             var (qMn, qEn) = Country(q.Currency);
 
             return (
-                $"{bMn}: {b.Reading.LabelMn}. {qMn}: {q.Reading.LabelMn}. Зөрүү нь {asset.Symbol}-д {DirMn(n)}. {tailMn}",
+                $"{bMn}: {b.Reading.LabelMn}. {qMn}: {q.Reading.LabelMn}. Хоёр валютын зөрүү {asset.Symbol}-ийн үнэлгээнд {DirMn(n)} нөлөөтэй. {tailMn}",
                 $"{bEn}: {b.Reading.LabelEn}. {qEn}: {q.Reading.LabelEn}. The differential is {DirEn(n)} for {asset.Symbol}. {tailEn}");
         }
 
@@ -197,13 +196,13 @@ public static class Explanations
         var inverted = only.Direction == -1;
 
         var relationMn = inverted
-            ? $"{only.Currency} нь {asset.Symbol}-ийн ханшийн валют тул нөлөө нь урвуу."
-            : $"{asset.Symbol} нь {only.Currency}-тай шууд хамааралтай.";
+            ? $"Үнэлгээний загварт {asset.Symbol}-ийн {only.Currency}-тай хамаарлыг урвуугаар тооцдог."
+            : $"Үнэлгээний загварт {asset.Symbol}-ийн {only.Currency}-тай хамаарлыг шууд чиглэлээр тооцдог.";
         var relationEn = inverted
             ? $"{only.Currency} is the quote currency for {asset.Symbol}, so the effect inverts."
             : $"{asset.Symbol} tracks {only.Currency} directly.";
 
-        var polarityMn = polarity == -1 ? $" {asset.Symbol} нь энэ хүчин зүйлд урвуу хариу үзүүлдэг." : "";
+        var polarityMn = polarity == -1 ? $" Энэ хүчин зүйлийн нөлөөг {asset.Symbol}-д урвуугаар тооцсон." : "";
         var polarityEn = polarity == -1 ? $" {asset.Symbol} responds inversely to this factor." : "";
 
         return (
@@ -219,7 +218,7 @@ public static class Explanations
     private static string Signed(decimal v) =>
         (v > 0 ? "+" : "") + v.ToString("0.0", Inv);
 
-    private static string DirMn(decimal n) => n > 0 ? "эерэг" : n < 0 ? "сөрөг" : "төвийг сахисан";
+    private static string DirMn(decimal n) => n > 0 ? "эерэг" : n < 0 ? "сөрөг" : "саармаг";
 
     private static string DirEn(decimal n) => n > 0 ? "positive" : n < 0 ? "negative" : "neutral";
 }

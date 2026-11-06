@@ -25,7 +25,8 @@ public static class EngineVersion
     /// 2.1.0 — inflation moved from an own-history percentile to a gap against
     /// the central bank's published target.
     /// </summary>
-    public const string Current = "2.2.0";
+    // 2.2.1 — Mongolian labels and explanations revised; scoring maths unchanged.
+    public const string Current = "2.2.1";
 
     public const decimal BaseScore = 50m;
 }

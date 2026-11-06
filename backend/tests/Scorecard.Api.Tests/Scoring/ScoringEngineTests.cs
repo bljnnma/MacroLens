@@ -99,7 +99,7 @@ public class ScoringEngineTests
         var labour = result.Factors.Single(f => f.FactorCode == FactorCodes.Labour);
 
         Assert.Matches(@"percentile of \d+ readings", labour.RawLabelEn);
-        Assert.Matches(@"\d+ уншилтын", labour.RawLabelMn);
+        Assert.Matches(@"\d+ утгын percentile:", labour.RawLabelMn);
     }
 
     /// <summary>
@@ -445,7 +445,7 @@ public class ScoringEngineTests
         var dxy = result.Factors.Single(f => f.FactorCode == FactorCodes.Dxy);
 
         Assert.Contains("Fed broad", dxy.RawLabelEn);
-        Assert.Contains("Fed өргөн", dxy.RawLabelMn);
+        Assert.Contains("Fed broad index", dxy.RawLabelMn);
     }
 
     /// <summary>

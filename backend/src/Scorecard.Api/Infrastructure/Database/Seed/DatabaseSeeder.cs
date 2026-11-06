@@ -250,7 +250,9 @@ public sealed class DatabaseSeeder(AppDbContext db, ILogger<DatabaseSeeder> logg
                 && row.Unit == seed.Unit && row.Impact == seed.Impact
                 && row.BandMinor == seed.BandMinor && row.BandMajor == seed.BandMajor
                 && row.IsProxy == seed.IsProxy
-                && row.Name == seed.Name && row.Description == seed.Description)
+                && row.Name == seed.Name && row.Description == seed.Description
+                && row.WhyItMatters == seed.WhyItMatters
+                && row.HowItAffects == seed.HowItAffects)
                 continue;
 
             // Which factor an indicator feeds is configuration, and profile v2

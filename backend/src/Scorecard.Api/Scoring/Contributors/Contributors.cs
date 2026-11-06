@@ -302,8 +302,8 @@ public sealed class TrendContributor : FactorContributorBase
             _ => close.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
         };
 
-        var mn = $"{printed} · 3х {(rising ? ">" : "<")} 14х SMA" +
-                 (aligned ? ", налалт нийцтэй" : ", налалт зөрсөн");
+        var mn = $"{printed} · SMA 3 {(rising ? ">" : "<")} SMA 14" +
+                 (aligned ? ", SMA 14-ийн чиглэл давхцаж байна" : ", SMA 14-ийн чиглэл зөрж байна");
         var en = $"{printed} · 3d {(rising ? "above" : "below")} 14d SMA" +
                  (aligned ? ", slope agrees" : ", slope disagrees");
 
