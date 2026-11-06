@@ -73,10 +73,10 @@ const SYMBOLS: SymbolSpec[] = [
 ];
 
 export const STRATEGIES: Strategy[] = [
-  { id: 'str-breakout', name: { mn: 'Түвшин таслалт', en: 'Level breakout' } },
-  { id: 'str-pullback', name: { mn: 'Хандлага дагасан ухралт', en: 'Trend pullback' } },
-  { id: 'str-range', name: { mn: 'Мужийн эргэлт', en: 'Range reversal' } },
-  { id: 'str-news', name: { mn: 'Мэдээний дараах', en: 'Post-news continuation' } },
+  { id: 'str-breakout', name: { mn: 'Breakout', en: 'Level breakout' } },
+  { id: 'str-pullback', name: { mn: 'Trend pullback', en: 'Trend pullback' } },
+  { id: 'str-range', name: { mn: 'Range reversal', en: 'Range reversal' } },
+  { id: 'str-news', name: { mn: 'Мэдээний дараах тренд', en: 'Post-news continuation' } },
 ];
 
 export const CHECKLIST: RuleChecklist = {
@@ -92,13 +92,13 @@ export const CHECKLIST: RuleChecklist = {
 };
 
 export const MISTAKE_TAGS: MistakeTag[] = [
-  { code: 'no-stop', label: { mn: 'Stop тавиагүй', en: 'No stop loss' } },
-  { code: 'moved-stop', label: { mn: 'Stop-оо ухраасан', en: 'Moved the stop' } },
-  { code: 'oversized', label: { mn: 'Хэтэрхий том хэмжээ', en: 'Position too large' } },
+  { code: 'no-stop', label: { mn: 'Stop loss тавиагүй', en: 'No stop loss' } },
+  { code: 'moved-stop', label: { mn: 'Stop loss-оо холдуулсан', en: 'Moved the stop' } },
+  { code: 'oversized', label: { mn: 'Позицын хэмжээ хэт их', en: 'Position too large' } },
   { code: 'early-exit', label: { mn: 'Эрт гарсан', en: 'Exited too early' } },
-  { code: 'chased', label: { mn: 'Хөдөлгөөний араас гүйсэн', en: 'Chased the move' } },
+  { code: 'chased', label: { mn: 'Үнэ хөөж орсон', en: 'Chased the move' } },
   { code: 'no-plan', label: { mn: 'Төлөвлөгөөгүй орсон', en: 'Entered without a plan' } },
-  { code: 'against-trend', label: { mn: 'Хандлагын эсрэг', en: 'Traded against the trend' } },
+  { code: 'against-trend', label: { mn: 'Трендийн эсрэг', en: 'Traded against the trend' } },
 ];
 
 /**
@@ -109,23 +109,23 @@ export const MISTAKE_TAGS: MistakeTag[] = [
  * content — strategy names, checklist rules, mistake tags — carries mn/en.
  */
 const ENTRY_REASONS: Record<string, string> = {
-  'str-breakout': 'Өдрийн дээд түвшинг эзлэн таслав, эзэлхүүн нэмэгдсэн.',
-  'str-pullback': '20 EMA рүү ухарсны дараа хандлага дагаж оров.',
-  'str-range': 'Мужийн доод хилээс няцаалт үүссэн.',
+  'str-breakout': 'Үнэ өдрийн дээд түвшнийг сэтэлж, арилжааны хэмжээ нэмэгдсэн.',
+  'str-pullback': 'Үнэ 20 EMA рүү pullback хийсний дараа тренд дагаж орсон.',
+  'str-range': 'Үнэ range-ийн доод хязгаараас эргэсэн.',
   'str-news': 'Мэдээний дараах чиглэл тогтсоны дараа оров.',
 };
 
 const REFLECTIONS_GOOD = [
   'Төлөвлөгөөгөө дагасан. Гарах цэгээ урьдчилан тогтоосон нь тусалсан.',
-  'Түвшин цэвэр байсан. Хүлээх нь зөв шийдвэр байлаа.',
-  'Хэмжээ зөв байв. Хөдөлгөөнийг тайван барьж чадсан.',
+  'Орох түвшин тодорхой байсан. Хүлээсэн нь зөв шийдвэр байлаа.',
+  'Позицын хэмжээг зөв сонгосон тул төлөвлөгөөний дагуу барьж чадсан.',
 ];
 
 const REFLECTIONS_BAD = [
   'Өмнөх алдагдлаа нөхөх гэж яарсан. Хүлээх ёстой байсан.',
   'Түвшин тодорхойгүй байхад оров. Төлөвлөгөө байгаагүй.',
   'Хэмжээгээ хоёр дахин нэмсэн нь буруу байлаа.',
-  'Мэдээний цагийг шалгаагүй. Өөрөө өөртөө хийсэн алдаа.',
+  'Мэдээ гарах цагийг шалгалгүй орсон. Дараа нь календарь шалгаж хэвшинэ.',
 ];
 
 function pick<T>(rand: () => number, items: T[]): T {

@@ -361,7 +361,7 @@ export const CURRENCY_SCORES: Record<string, FactorTable> = {
       actual: 96.42,
       forecast: null,
       previous: 97.11,
-      label: { mn: '96.42 · 1 жилийн 14-р хувиар', en: '96.42 · 14th percentile of 1Y' },
+      label: { mn: '96.42 · 1 жилийн percentile: 14', en: '96.42 · 14th percentile of 1Y' },
     },
   },
   YIELD: {
@@ -370,7 +370,7 @@ export const CURRENCY_SCORES: Record<string, FactorTable> = {
       actual: 1.12,
       forecast: null,
       previous: 1.28,
-      label: { mn: '1.12% бодит · 1 жилийн 11-р хувиар', en: '1.12% real · 11th percentile of 1Y' },
+      label: { mn: '1.12% бодит · 1 жилийн percentile: 11', en: '1.12% real · 11th percentile of 1Y' },
     },
   },
 };

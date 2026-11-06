@@ -176,7 +176,7 @@ export const INDICATORS: Indicator[] = [
     weightRange: [5, 25],
     name: { mn: 'АНУ долларын индекс', en: 'US Dollar Index' },
     description: {
-      mn: 'Долларын сагсны валютуудтай харьцуулсан жинлэсэн ханш. Оноололтод сүүлийн 252 ажиглалтын хувиарлалтаар хэвийн болгоно.',
+      mn: 'Долларын сагсны валютуудтай харьцуулсан жинлэсэн ханш. Оноог тооцохдоо сүүлийн 252 утгад эзлэх percentile-ийг ашиглана.',
       en: 'The trade-weighted dollar against a basket. Scored as a percentile of its trailing 252 observations.',
     },
     whyItMatters: {

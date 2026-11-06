@@ -40,7 +40,7 @@ export const FACTORS: Factor[] = [
     name: { mn: 'ДНБ-ий өсөлт', en: 'GDP growth' },
     shortName: { mn: 'GDP', en: 'GDP' },
     description: {
-      mn: 'Дотоодын нийт бүтээгдэхүүний улирлын өсөлт. Эдийн засгийн ерөнхий эрүүл байдлыг илэрхийлнэ.',
+      mn: 'Дотоодын нийт бүтээгдэхүүний улирлын өсөлт. Эдийн засгийн идэвхийг ерөнхийд нь харуулна.',
       en: 'Quarter-on-quarter output growth. The broadest single read on economic health.',
     },
   },
@@ -49,7 +49,7 @@ export const FACTORS: Factor[] = [
     scope: 'currency',
     category: 'growth',
     displayOrder: 4,
-    name: { mn: 'Худалдан авагчийн индекс', en: 'PMI' },
+    name: { mn: 'PMI', en: 'PMI' },
     shortName: { mn: 'PMI', en: 'PMI' },
     description: {
       mn: 'Худалдан авалтын менежерүүдийн индекс. 50-аас дээш бол тэлэлт, доош бол агшилтыг илтгэнэ.',
@@ -109,7 +109,7 @@ export const FACTORS: Factor[] = [
     scope: 'currency',
     category: 'positioning',
     displayOrder: 9,
-    name: { mn: 'Позиц байрлал (COT)', en: 'Positioning (COT)' },
+    name: { mn: 'COT Positioning', en: 'Positioning (COT)' },
     shortName: { mn: 'COT', en: 'COT' },
     description: {
       mn: 'CFTC-ийн долоо хоног тутмын тайлан дахь спекулянтуудын цэвэр позиц. Эдийн засгийн мэдээлэл биш, зах зээлийн байрлалын үзүүлэлт.',

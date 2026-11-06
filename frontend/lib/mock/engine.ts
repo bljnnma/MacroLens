@@ -46,7 +46,7 @@ function tail(
 ): LocalizedText {
   const shared = `${n > 0 ? '+' : ''}${n} · ${weight} · ${num(contribution)}`;
   return {
-    mn: `Хэвийн оноо ${shared.split(' · ')[0]} · жин ${weight} · нөлөөлөл ${num(contribution)}.`,
+    mn: `Normalized score ${shared.split(' · ')[0]} · жин ${weight} · нөлөөлөл ${num(contribution)}.`,
     en: `Normalized ${shared.split(' · ')[0]} · weight ${weight} · contribution ${num(contribution)}.`,
   };
 }
@@ -105,7 +105,7 @@ function explain(
 }
 
 const UNAVAILABLE: LocalizedText = {
-  mn: 'Өгөгдөл байхгүй эсвэл хэт хуучирсан тул энэ хүчин зүйл тооцоололд ороогүй. Хамралтын хувь буурсан.',
+  mn: 'Өгөгдөл байхгүй эсвэл хэт хуучирсан тул энэ хүчин зүйл тооцоололд ороогүй. Үүнээс шалтгаалан өгөгдлийн бүрдэлт буурсан.',
   en: 'No usable data for this factor, so it was excluded from the calculation. Coverage is reduced accordingly.',
 };
 
