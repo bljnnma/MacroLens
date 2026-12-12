@@ -12,7 +12,7 @@ export default async function SignUpPage({
   const { locale } = await params;
   setRequestLocale(locale);
 
-  if (await isSignedIn()) redirect({ href: '/', locale });
+  if (await isSignedIn()) redirect({ href: '/heatmap', locale });
 
   const t = await getTranslations('auth');
 

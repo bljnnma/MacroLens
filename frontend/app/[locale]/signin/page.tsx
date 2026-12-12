@@ -14,7 +14,7 @@ export default async function SignInPage({
 
   // Already signed in: a second sign-in page would just be a way to lose the
   // session you already have.
-  if (await isSignedIn()) redirect({ href: '/', locale });
+  if (await isSignedIn()) redirect({ href: '/heatmap', locale });
 
   const t = await getTranslations('auth');
 

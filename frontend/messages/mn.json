@@ -4,8 +4,6 @@
     "tagline": "Макро шинжилгээний платформ"
   },
   "nav": {
-    "dashboard": "Тойм",
-    "markets": "Зах зээл",
     "heatmap": "Макро Heatmap",
     "calendar": "Эдийн засгийн календарь",
     "sessions": "Арилжааны цаг",
@@ -121,36 +119,6 @@
     "sentiment": "Sentiment",
     "positioning": "Positioning",
     "technical": "Техник"
-  },
-  "dashboard": {
-    "title": "Зах зээлийн тойм",
-    "subtitle": "Макро эдийн засгийн өгөгдөлд тулгуурлан хөрөнгө бүрийн үнэлгээг харьцуулаарай.",
-    "strongestCurrency": "Хамгийн хүчтэй валют",
-    "weakestCurrency": "Хамгийн сул валют",
-    "riskRegime": "Эрсдэлийн орчин",
-    "avgCoverage": "Өгөгдлийн дундаж бүрдэлт",
-    "riskOn": "Risk-on",
-    "riskOff": "Risk-off",
-    "assetsScored": "{count} хөрөнгө",
-    "avgFactor": "дундаж {value}",
-    "topSetups": "Онцлох хөрөнгө",
-    "topSetupsHint": "Саармаг түвшин болох 50 онооноос хамгийн их зөрүүтэй хөрөнгийг эхэнд харуулна.",
-    "heatmapPreview": "Макро Heatmap",
-    "heatmapPreviewHint": "Хамгийн өндөр оноотой 6 хөрөнгө",
-    "recentReleases": "Сүүлд гарсан мэдээлэл",
-    "recentReleasesHint": "Сүүлийн 48 цаг",
-    "fullyCovered": "{count}/{total} хөрөнгийн өгөгдөл бүрэн"
-  },
-  "markets": {
-    "title": "Зах зээл",
-    "subtitle": "Хөрөнгүүдийг макро оноогоор нь шүүж, эрэмбэлж, харьцуулаарай.",
-    "minScore": "Хамгийн бага оноо",
-    "minCoverage": "Өгөгдлийн бүрдэлтийн доод хувь",
-    "density": "Мөр хоорондын зай",
-    "comfortable": "Зайтай",
-    "compact": "Авсаархан",
-    "resultCount": "{count} хөрөнгө",
-    "empty": "Шүүлтүүрт тохирох хөрөнгө олдсонгүй"
   },
   "heatmap": {
     "title": "Макро Heatmap",

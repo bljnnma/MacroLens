@@ -8,7 +8,7 @@ import { locales, type Locale } from '@/i18n/routing';
 
 /**
  * Switching language preserves the current route — a trader mid-analysis must
- * not be thrown back to the dashboard to read a term in the other language.
+ * not be thrown back to the home page to read a term in the other language.
  */
 export function LocaleSwitcher() {
   const locale = useLocale() as Locale;

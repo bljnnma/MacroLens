@@ -33,7 +33,7 @@ export async function runSyncAction(
 
     // The tick may have written scores; the pages that show them are cached.
     // Revalidating the layout rather than one route because a scoring run
-    // touches the dashboard, the heatmap and every asset page at once.
+    // touches the heatmap and every asset page at once.
     revalidatePath('/', 'layout');
 
     return { result, ranAt: result.ranAt };

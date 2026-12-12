@@ -39,7 +39,7 @@ export async function signInAction(
 
   // redirect throws, so nothing below runs. next-intl types it as void rather
   // than never, which is the only reason the unreachable return exists.
-  redirect({ href: '/', locale });
+  redirect({ href: '/heatmap', locale });
   return {};
 }
 
@@ -62,12 +62,12 @@ export async function registerAction(
     return { error: error instanceof AuthError ? error.reason : 'unavailable' };
   }
 
-  redirect({ href: '/', locale });
+  redirect({ href: '/heatmap', locale });
   return {};
 }
 
 export async function signOutAction(formData: FormData): Promise<void> {
   const locale = read(formData, 'locale') || 'mn';
   await clearSession();
-  redirect({ href: '/', locale });
+  redirect({ href: '/heatmap', locale });
 }

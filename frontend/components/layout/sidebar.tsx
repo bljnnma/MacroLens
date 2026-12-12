@@ -11,8 +11,6 @@ import {
   Clock,
   Gauge,
   Grid3x3,
-  LayoutDashboard,
-  LineChart,
   NotebookPen,
   Scale,
   Settings,
@@ -33,8 +31,6 @@ const ANALYSIS = [
 ] as const;
 
 const NAV = [
-  { key: 'dashboard', href: '/', icon: LayoutDashboard },
-  { key: 'markets', href: '/markets', icon: LineChart },
   { key: 'heatmap', href: '/heatmap', icon: Grid3x3 },
   // The analysis group renders here, between the heatmap it drills into and
   // the journal.

@@ -69,7 +69,7 @@ export default async function AssetDetailPage({
     <div className="space-y-12">
       <div>
         <Link
-          href="/"
+          href="/heatmap"
           className="inline-flex items-center gap-1.5 rounded-md text-[13px] text-fg-muted transition-ui hover:text-fg"
         >
           <ArrowLeft className="size-3.5" aria-hidden />

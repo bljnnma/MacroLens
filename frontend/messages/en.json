@@ -4,8 +4,6 @@
     "tagline": "Macro scoring platform"
   },
   "nav": {
-    "dashboard": "Dashboard",
-    "markets": "Markets",
     "heatmap": "Macro Heatmap",
     "calendar": "Economic Calendar",
     "sessions": "Trading Hours",
@@ -121,36 +119,6 @@
     "sentiment": "Sentiment",
     "positioning": "Positioning",
     "technical": "Technical"
-  },
-  "dashboard": {
-    "title": "Top Macro Setups",
-    "subtitle": "Find the strongest and weakest assets using transparent macroeconomic scoring.",
-    "strongestCurrency": "Strongest currency",
-    "weakestCurrency": "Weakest currency",
-    "riskRegime": "Risk regime",
-    "avgCoverage": "Average coverage",
-    "riskOn": "Risk-on",
-    "riskOff": "Risk-off",
-    "assetsScored": "{count} assets",
-    "avgFactor": "avg {value}",
-    "topSetups": "Top setups",
-    "topSetupsHint": "Ranked by distance from neutral",
-    "heatmapPreview": "Macro Heatmap",
-    "heatmapPreviewHint": "Top 6 assets by score",
-    "recentReleases": "Recent releases",
-    "recentReleasesHint": "Last 48 hours",
-    "fullyCovered": "{count}/{total} assets fully covered"
-  },
-  "markets": {
-    "title": "Markets",
-    "subtitle": "Macro scores across every asset. Filter, sort and compare.",
-    "minScore": "Min score",
-    "minCoverage": "Min coverage",
-    "density": "Density",
-    "comfortable": "Comfortable",
-    "compact": "Compact",
-    "resultCount": "{count} assets",
-    "empty": "No assets match these filters"
   },
   "heatmap": {
     "title": "Macro Heatmap",
