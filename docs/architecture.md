@@ -1294,6 +1294,8 @@ D:\ScorecardProject\
 ### Structural decisions
 
 - **`Scoring/` is a sibling of `Features/`, not inside it.** Vertical slicing says don't share prematurely; the engine is the one thing legitimately shared (written by `CalculateScores`, read by `GetAsset` and `GetHeatmap`) and it has domain rules independent of HTTP. Forcing it into a slice would create slice-to-slice imports, which is worse than a named domain module.
+> **Superseded 2026-12-12** by [platform-development-plan.md](platform-development-plan.md) §2.2 and step R0: the API moves to Controller → Service, with repositories only for write-side aggregates (no generic repository) and read projections staying on `DbContext` inside services. The platform's other modules and the team's other projects use this layered shape. The three bullets below (no repository, Endpoint → Handler, auto-registered endpoints) are kept because they explain how the Macro code was written, not because they still describe it.
+
 - **No repository pattern.** `DbContext` is injected into handlers directly — it is already a unit of work plus repository.
 - **No MediatR.** Endpoint → Handler → DbContext. Three hops, fully traceable. MediatR earns its cost through pipeline behaviors at scale, not at nine endpoints.
 - **Endpoints auto-register** via an `IEndpoint` marker and assembly scan, so adding a slice never touches `Program.cs`.
